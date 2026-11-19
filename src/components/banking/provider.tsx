@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { createContext, useContext, useState, useRef, type ReactNode } from "react";
 import { useSuspenseQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -9,6 +9,7 @@ export const bankOptions = {
   queryKey: ["bank-state"],
   queryFn: () => getBankState(),
   staleTime: 10000,
+  refetchInterval: 3000,
 };
 type State = Awaited<ReturnType<typeof getBankState>>;
 const BankContext = createContext<{
@@ -22,7 +23,10 @@ export function BankProvider({ children }: { children: ReactNode }) {
   const [busy, setBusy] = useState(false);
   const queryClient = useQueryClient();
   const action = useServerFn(bankingAction);
+  const inFlight = useRef(false);
   async function act(input: z.infer<typeof actionSchema>) {
+    if (inFlight.current) return undefined;
+    inFlight.current = true;
     setBusy(true);
     try {
       const result = await action({ data: input });
@@ -32,6 +36,7 @@ export function BankProvider({ children }: { children: ReactNode }) {
       toast.error(e instanceof Error ? e.message : "تعذر إتمام العملية");
       return undefined;
     } finally {
+      inFlight.current = false;
       setBusy(false);
     }
   }

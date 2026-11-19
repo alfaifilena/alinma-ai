@@ -3,7 +3,6 @@ import {
   ArrowLeftRight,
   ReceiptText,
   Landmark,
-  Headphones,
   Eye,
   EyeOff,
   ChevronLeft,
@@ -22,6 +21,7 @@ import { useState } from "react";
 import { useBank } from "./provider";
 import { Heading, SectionTitle } from "./shell";
 import { money } from "@/lib/banking/engine";
+import { AssistantAvatar } from "./assistant-avatar";
 import villa from "@/assets/alinma-villa.asset.json";
 export function BankCard() {
   const { state } = useBank();
@@ -132,7 +132,7 @@ export function Dashboard() {
                 { name: "تحويل", to: "/transfers", icon: ArrowLeftRight },
                 { name: "دفع الفواتير", to: "/payments", icon: ReceiptText },
                 { name: "التمويل", to: "/financing", icon: Landmark },
-                { name: "المساعد الذكي", to: "/assistant", icon: Headphones },
+                { name: "المساعد الذكي", to: "/assistant", icon: AssistantAvatar },
               ].map((q) => (
                 <div className="quick-action" key={q.to}>
                   <Button asChild className="quick-icon" size="icon">
@@ -197,7 +197,7 @@ export function Dashboard() {
           <section className="panel assistant-panel">
             <div className="mb-3 flex items-center gap-12 justify-between">
               <div className="agent-emblem">
-                <Headphones className="h-23 w-6" />
+                <AssistantAvatar className="h-12 w-12" />
               </div>
               <span className="rounded-full border border-primary-foreground/20 px-2 py-1 text-[9px]">
                 مساعدك المالي

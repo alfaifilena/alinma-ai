@@ -1,4 +1,5 @@
 <!-- LOVABLE:BEGIN -->
+
 > [!IMPORTANT]
 > This project is connected to [Lovable](https://lovable.dev). Avoid rewriting
 > published git history — force pushing, or rebasing/amending/squashing commits
@@ -27,12 +28,17 @@ use the editor.
   `LOVABLE_API_KEY`. When Lovable does not provide one, users can bring their
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
+
 <!-- LOVABLE:END -->
 
 <!-- AGENT-MEMORY:BEGIN -->
+
 - Keep deterministic financial calculations and the shared product catalog in browser-safe banking modules; model text must never supply authoritative arithmetic.
 - Store synthetic demo state behind a private HTTP-only session cookie and service-scoped storage with revision checks; no browser identity or role is authoritative for actions.
+- Keep each demo customer's ledger in the same revision-checked session document so debit and recipient credit persist atomically; use browser-safe virtual operation functions for rule tests.
+- Compare catalog products using one customer-selected duration and persist the product selection separately from the financial profile so workflow choices survive refresh.
 - Demo role selection authorizes only synthetic hackathon actions and is never production bank employee authentication.
 - Use Gateway Responses streaming for the single account-backed assistant conversation, with read-only tools and separate visual confirmations for money movement.
 - Render banking pages through the root provider and shared shell; route layouts must render Outlet so financing detail pages remain reachable.
+
 <!-- AGENT-MEMORY:END -->

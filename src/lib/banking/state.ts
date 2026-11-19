@@ -8,6 +8,9 @@ export const beneficiarySchema = z.object({
   nickname: z.string(),
 });
 export const beneficiaries = [
+  { id: "demo-A", name: "لينا الفيفي", bank: "حساب تجريبي", last: "4000", nickname: "لينا" },
+  { id: "demo-B", name: "نورة العتيبي", bank: "حساب تجريبي", last: "4001", nickname: "نورة" },
+  { id: "demo-C", name: "سارة القحطاني", bank: "حساب تجريبي", last: "4002", nickname: "سارة" },
   { id: "b1", name: "محمد أحمد", bank: "مصرف الإنماء", last: "4821", nickname: "محمد العائلة" },
   { id: "b2", name: "محمد أحمد", bank: "مصرف الراجحي", last: "7359", nickname: "محمد العمل" },
   { id: "b3", name: "محمد خالد", bank: "البنك الأهلي السعودي", last: "2914", nickname: "" },
@@ -21,7 +24,7 @@ export const messageSchema = z.object({
   tool: z.string().optional(),
 });
 export type BankMessage = z.infer<typeof messageSchema>;
-export const stateSchema = z.object({
+const baseStateSchema = z.object({
   name: z.string(),
   customer: z.string(),
   balance: z.number(),
@@ -52,6 +55,7 @@ export const stateSchema = z.object({
     z.object({
       id: z.string(),
       customer: z.string(),
+      customerId: z.string().optional(),
       product: z.string(),
       purpose: z.string(),
       amount: z.number(),
@@ -74,6 +78,11 @@ export const stateSchema = z.object({
     })
     .nullable(),
   executed: z.array(z.string()),
+  selectedProduct: z.string().optional(),
+});
+export const accountSchema = baseStateSchema.omit({ applications: true });
+export const stateSchema = baseStateSchema.extend({
+  accounts: z.record(accountSchema).default({}),
 });
 export type BankState = z.infer<typeof stateSchema>;
 export const initialState: BankState = {
@@ -112,4 +121,5 @@ export const initialState: BankState = {
   messages: [],
   pending: null,
   executed: [],
+  accounts: {},
 };

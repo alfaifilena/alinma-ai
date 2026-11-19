@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   Landmark,
@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { useBank } from "./provider";
 import { Heading } from "./shell";
+import { compareProducts } from "@/lib/banking/scenarios";
 import { categories, products, type Product } from "@/lib/banking/catalog";
 import { assess, expenseFields, money, type FinancialProfile } from "@/lib/banking/engine";
 export function FinancingHome() {
@@ -121,7 +122,19 @@ export function Assessment({ product }: { product?: Product }) {
   const [contract, setContract] = useState("");
   const [purpose, setPurpose] = useState("");
   const [land, setLand] = useState(false);
-  const selected = product ?? products.find((p) => p.id === "personal-1");
+  const [choice, setChoice] = useState(product?.id ?? "personal-1");
+  const [details, setDetails] = useState<Product | null>(null);
+  const [submitted, setSubmitted] = useState("");
+  const [requestId, setRequestId] = useState("");
+  useEffect(() => {
+    const savedProduct = products.find((p) => p.id === state.selectedProduct);
+    setChoice(
+      savedProduct && (!product || savedProduct.category === product.category)
+        ? savedProduct.id
+        : (product?.id ?? "personal-1"),
+    );
+  }, [product, state.selectedProduct]);
+  const selected = products.find((p) => p.id === choice);
   if (!selected) throw new Error("كتالوج التمويل غير متاح");
   const auto = selected.category === "auto";
   const two = selected.calculator === "two-payment";
@@ -419,6 +432,7 @@ export function Assessment({ product }: { product?: Product }) {
                   const data = await act({ kind: "profile", profile: p });
                   if (data) {
                     setSaved(true);
+                    setRequestId(`FIN-${crypto.randomUUID().slice(0, 8).toUpperCase()}`);
                     setReview(true);
                   }
                 }}
@@ -441,37 +455,122 @@ export function Assessment({ product }: { product?: Product }) {
             title="قارني السيناريوهات"
             subtitle="القسط الأقل لا يعني تكلفة أقل؛ راجعي إجمالي المدفوعات والدفعة الأخيرة."
           />
-          <div className="grid gap-4 md:grid-cols-3">
-            {[Math.max(12, p.months - 12), p.months, p.months + 12].map((months, i) => {
-              const r = assess(p, p.amount, months, auto, two, selected.category === "estate");
-              return (
-                <div className="panel" key={i}>
-                  <p className="text-xs text-muted-foreground">
-                    {["مدة أقصر", "خيار متوازن", "مدة أطول"][i]} · {months} شهرًا
-                  </p>
-                  <strong className="my-4 block text-xl">
-                    {money(r.monthly)} ر.س <small className="text-xs font-normal">/ شهر</small>
-                  </strong>
-                  <p className="mb-2 text-xs">الإجمالي: {money(r.total)} ر.س</p>
-                  <p className="mb-2 text-xs">التكلفة: {money(r.cost)} ر.س</p>
-                  <p className="mb-2 text-xs">الاستقطاع: {r.dbr.toFixed(1)}%</p>
-                  <p className="mb-4 text-xs">الفائض: {money(r.surplus)} ر.س</p>
-                  {auto && (
-                    <p className="mb-4 text-xs text-warning">دفعة أخيرة: {money(r.final)} ر.س</p>
-                  )}
-                  <Button
-                    variant={months === p.months ? "default" : "outline"}
-                    className="w-full"
-                    onClick={() => update("months", months)}
-                  >
-                    {months === p.months ? "الخيار المحدد" : "اختيار السيناريو"}
-                  </Button>
-                </div>
-              );
-            })}
+          <Button
+            variant="outline"
+            className="mb-5"
+            onClick={() =>
+              document.getElementById("financing-options")?.scrollIntoView({ behavior: "smooth" })
+            }
+          >
+            مقارنة الخيارات
+          </Button>
+          <div id="financing-options" className="grid gap-4 md:grid-cols-3">
+            {compareProducts(p, selected).map(({ product: option, months, result: r }) => (
+              <div className="panel flex flex-col" key={option.id}>
+                <h3 className="mb-2 text-sm font-medium leading-7">{option.name}</h3>
+                <p className="text-xs text-muted-foreground">{months} شهرًا · مدة موحدة</p>
+                <strong className="my-4 block text-xl">
+                  {money(r.monthly)} ر.س <small className="text-xs font-normal">/ شهر</small>
+                </strong>
+                <p className="mb-2 text-xs">الإجمالي: {money(r.total)} ر.س</p>
+                <p className="mb-2 text-xs">التكلفة: {money(r.cost)} ر.س</p>
+                <p className="mb-2 text-xs">دفعة مقدمة: {money(r.down)} ر.س</p>
+                <p className="mb-2 text-xs">دفعة أخيرة: {money(r.final)} ر.س</p>
+                <p className="mb-4 text-xs leading-6 text-muted-foreground">
+                  {option.existing
+                    ? "يتطلب عقدًا قائمًا والتحقق من بياناته."
+                    : "يخضع للتحقق من الدخل والأهلية والتسعير الرسمي."}{" "}
+                  معدل افتراضي {p.rate}%، الرسوم والتأمين غير مشمولين.
+                </p>
+                <Button variant="ghost" onClick={() => setDetails(option)}>
+                  عرض التفاصيل
+                </Button>
+                <Button
+                  variant={option.id === selected.id ? "default" : "outline"}
+                  disabled={busy}
+                  onClick={async () => {
+                    const data = await act({
+                      kind: "selection",
+                      destination: option.id,
+                      profile: p,
+                    });
+                    if (data) {
+                      setChoice(option.id);
+                      setSaved(true);
+                    }
+                  }}
+                >
+                  {option.id === selected.id && state.selectedProduct === option.id
+                    ? "الخيار المحدد"
+                    : "اختيار هذا الخيار"}
+                </Button>
+              </div>
+            ))}
           </div>
+          <Button
+            className="mt-5"
+            disabled={busy || result.missing || (selected.existing && !contract.trim())}
+            onClick={async () => {
+              const data = await act({ kind: "selection", destination: selected.id, profile: p });
+              if (data) {
+                setSaved(true);
+                setRequestId(`FIN-${crypto.randomUUID().slice(0, 8).toUpperCase()}`);
+                setReview(true);
+              }
+            }}
+          >
+            متابعة الطلب
+          </Button>
         </section>
       )}
+      <Dialog open={!!submitted} onOpenChange={() => setSubmitted("")}>
+        <DialogContent dir="rtl">
+          <DialogTitle>تم إرسال طلب التمويل</DialogTitle>
+          <DialogDescription className="leading-8">
+            تم إرسال طلب التمويل بنجاح ومشاركة تفاصيله مع الموظف المختص لمراجعته. يمكنك متابعة حالة
+            طلبك من قسم طلباتي.
+          </DialogDescription>
+          <p dir="ltr" className="text-center font-medium">
+            {submitted}
+          </p>
+          <span className="status">بانتظار مراجعة الموظف</span>
+          <p className="text-xs text-muted-foreground">طلب تجريبي فقط، وليس موافقة ائتمانية.</p>
+          <Button asChild>
+            <Link to="/requests" onClick={() => setSubmitted("")}>
+              متابعة الطلب
+            </Link>
+          </Button>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={!!details} onOpenChange={() => setDetails(null)}>
+        <DialogContent dir="rtl">
+          <DialogTitle>{details?.name}</DialogTitle>
+          <DialogDescription>{details?.description}</DialogDescription>
+          <p className="text-sm leading-7">
+            مدة التمويل {p.months} شهرًا.{" "}
+            {details?.existing
+              ? "يتطلب تفاصيل العقد القائم."
+              : "يتطلب التحقق من الدخل والالتزامات والأهلية."}
+          </p>
+          <p className="text-xs leading-7 text-muted-foreground">
+            {details?.verification} · الحسبة افتراضية، ولا تشمل التأمين والرسوم.
+          </p>
+          <Button
+            disabled={busy}
+            onClick={async () => {
+              if (!details) return;
+              const data = await act({ kind: "selection", destination: details.id, profile: p });
+              if (data) {
+                setChoice(details.id);
+                setSaved(true);
+                setDetails(null);
+              }
+            }}
+          >
+            اختيار هذا الخيار
+          </Button>
+        </DialogContent>
+      </Dialog>
       <Dialog open={review} onOpenChange={setReview}>
         <DialogContent dir="rtl" className="max-h-[85vh] overflow-y-auto">
           <DialogTitle>تقرير التقييم المالي الأولي</DialogTitle>
@@ -505,10 +604,12 @@ export function Assessment({ product }: { product?: Product }) {
             onClick={async () => {
               const data = await act({
                 kind: "submit",
+                id: requestId,
                 destination: selected.id,
                 text: purpose || selected.name,
               });
-              if (data) {
+              if (data?.applications.some((a) => a.id === requestId)) {
+                setSubmitted(requestId);
                 setReview(false);
               }
             }}

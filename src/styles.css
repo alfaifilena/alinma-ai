@@ -463,6 +463,23 @@
   display: grid;
   place-items: center;
 }
+.assistant-float {
+  position: fixed;
+  left: 24px;
+  bottom: 100px;
+  z-index: 34;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--cream);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-bank);
+}
+.nav-item img,
+.bottom-nav img {
+  width: 24px;
+  height: 24px;
+}
 .bank-card {
   aspect-ratio: 1.77;
   max-width: 320px;

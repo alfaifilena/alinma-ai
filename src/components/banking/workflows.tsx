@@ -9,7 +9,6 @@ import {
   CalendarClock,
   CheckCircle,
   UserRound,
-  Headphones,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Heading } from "./shell";
@@ -22,8 +21,10 @@ export function Transfers() {
   const [query, setQuery] = useState("");
   const [amount, setAmount] = useState("500");
   const [selected, setSelected] = useState("");
-  const matches = beneficiaries.filter((b) =>
-    normalizeArabic(b.name + " " + b.nickname).includes(normalizeArabic(query)),
+  const matches = beneficiaries.filter(
+    (b) =>
+      b.id !== `demo-${state.customer}` &&
+      normalizeArabic(b.name + " " + b.nickname).includes(normalizeArabic(query)),
   );
   return (
     <>
@@ -316,27 +317,31 @@ export function Requests() {
           </Button>
         </div>
       ) : (
-        state.applications.map((a) => (
-          <div key={a.id} className="panel mb-4">
-            <div className="flex justify-between gap-4">
-              <h3 className="font-medium">{a.purpose}</h3>
-              <span className="status">{a.status}</span>
+        state.applications
+          .filter((a) =>
+            a.customerId ? a.customerId === state.customer : a.customer === state.name,
+          )
+          .map((a) => (
+            <div key={a.id} className="panel mb-4">
+              <div className="flex justify-between gap-4">
+                <h3 className="font-medium">{a.purpose}</h3>
+                <span className="status">{a.status}</span>
+              </div>
+              <p className="my-3 text-sm">
+                {money(a.amount)} ر.س · {a.months} شهرًا
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {a.id} · {a.reason || "القرار النهائي لدى الموظف، جميع القرارات تجريبية."}
+              </p>
+              <div className="mt-4 text-[11px] text-muted-foreground">
+                {a.audit.map((x, i) => (
+                  <p key={i} className="my-1">
+                    {x}
+                  </p>
+                ))}
+              </div>
             </div>
-            <p className="my-3 text-sm">
-              {money(a.amount)} ر.س · {a.months} شهرًا
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {a.id} · {a.reason || "القرار النهائي لدى الموظف، جميع القرارات تجريبية."}
-            </p>
-            <div className="mt-4 text-[11px] text-muted-foreground">
-              {a.audit.map((x, i) => (
-                <p key={i} className="my-1">
-                  {x}
-                </p>
-              ))}
-            </div>
-          </div>
-        ))
+          ))
       )}
     </>
   );

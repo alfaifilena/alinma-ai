@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { Link } from "@tanstack/react-router";
-import { Headphones, Mic, ArrowUpLeft } from "lucide-react";
+import { Mic, ArrowUpLeft } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -16,7 +16,7 @@ import {
   PromptInputSubmit,
 } from "@/components/ai-elements/prompt-input";
 import { Shimmer } from "@/components/ai-elements/shimmer";
-import { Tool, ToolHeader, ToolContent } from "@/components/ai-elements/tool";
+import { AssistantAvatar } from "./assistant-avatar";
 import { useBank } from "./provider";
 import { Heading } from "./shell";
 import { beneficiaries, type BankMessage } from "@/lib/banking/state";
@@ -38,7 +38,7 @@ interface Recognition {
   stop: () => void;
 }
 export function Assistant() {
-  const { state, refresh, act } = useBank();
+  const { state, refresh, act, busy } = useBank();
   const [messages, setMessages] = useState<BankMessage[]>(state.messages);
   const [text, setText] = useState("");
   const [status, setStatus] = useState<"ready" | "submitted" | "streaming" | "error">("ready");
@@ -53,6 +53,9 @@ export function Assistant() {
       recognition.current?.stop();
     };
   }, []);
+  useEffect(() => {
+    if (status === "ready") setMessages(state.messages);
+  }, [state.messages, status]);
   async function send(value: string) {
     if (!value.trim() || status === "submitted" || status === "streaming") return;
     const user: BankMessage = {
@@ -150,23 +153,26 @@ export function Assistant() {
   const isTransfer = /حول|تحويل/.test(normalized);
   const amount = Number(lastUser.match(/\d+(?:\.\d+)?/)?.[0] ?? 0);
   const matches = isTransfer
-    ? beneficiaries.filter((b) =>
-        b.name.split(" ").some((n) => normalized.includes(normalizeArabic(n))),
+    ? beneficiaries.filter(
+        (b) =>
+          b.id !== `demo-${state.customer}` &&
+          b.name.split(" ").some((n) => normalized.includes(normalizeArabic(n))),
       )
     : [];
   return (
     <>
-      <Heading
-        title="مساعدك المالي الذكي"
-        subtitle="نسمعك، نفهم احتياجك، ونخلي خطواتك المالية أوضح."
-      />
+      <Heading title="المساعد الذكي" subtitle="نسمعك، نفهم احتياجك، ونخلي خطواتك المالية أوضح." />
+      <div className="mb-4 flex items-center gap-3">
+        <AssistantAvatar className="h-11 w-11" />
+        <span className="font-medium">المساعد الذكي</span>
+      </div>
       <div className="chat-layout">
         <Conversation>
           <ConversationContent className="gap-6 px-1">
             {messages.length === 0 && (
               <div className="py-8 text-center">
                 <div className="agent-emblem mx-auto mb-5 !border-primary text-primary">
-                  <Headphones className="h-6 w-6" />
+                  <AssistantAvatar className="h-14 w-14" />
                 </div>
                 <h3 className="text-2xl font-medium">
                   أهلًا {state.name.split(" ")[0]}، كيف أقدر أساعدك؟
@@ -189,26 +195,12 @@ export function Assistant() {
             )}
             {messages.map((m) => (
               <Message from={m.role} key={m.id}>
+                {m.role === "assistant" && <AssistantAvatar />}
                 <MessageContent>
                   {m.parts.map((p, i) => (
                     <MessageResponse key={i}>{p.text}</MessageResponse>
                   ))}
                 </MessageContent>
-                {m.tool && (
-                  <Tool defaultOpen={false}>
-                    <ToolHeader
-                      type="tool-banking"
-                      title="استدعاء أداة مصرفية"
-                      state="output-available"
-                    />
-                    <ToolContent>
-                      <p className="text-xs text-muted-foreground">
-                        {m.tool} · تمت قراءة البيانات التجريبية من الحساب. الإجراءات المالية تحتاج
-                        تأكيدًا مستقلًا.
-                      </p>
-                    </ToolContent>
-                  </Tool>
-                )}
               </Message>
             ))}
             {status === "submitted" && <Shimmer>جارٍ فهم طلبك…</Shimmer>}
@@ -227,7 +219,7 @@ export function Assistant() {
                     </div>
                     <Button
                       size="sm"
-                      disabled={amount <= 0}
+                      disabled={amount <= 0 || busy}
                       onClick={() =>
                         act({ kind: "prepare", operation: "transfer", amount, destination: b.id })
                       }

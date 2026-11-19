@@ -19,6 +19,7 @@ export function Employee() {
         app.months,
         product?.category === "auto",
         product?.calculator === "two-payment",
+        product?.category === "estate",
       )
     : null;
   return (

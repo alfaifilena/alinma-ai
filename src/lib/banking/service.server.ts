@@ -4,6 +4,7 @@ import { initialState, stateSchema, type BankState } from "./state";
 import { assess, profileSchema, safeSavings, shortfalls, validateDebit } from "./engine";
 import { beneficiaries } from "./state";
 import { products } from "./catalog";
+import { executeVirtual, switchAccount } from "./virtual";
 async function hash(value: string) {
   return Array.from(
     new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value))),
@@ -78,6 +79,7 @@ export const actionSchema = z.object({
     "role",
     "customer",
     "buffer",
+    "selection",
   ]),
   id: z.string().max(100).optional(),
   destination: z.string().max(100).optional(),
@@ -126,6 +128,7 @@ export async function perform(input: z.infer<typeof actionSchema>) {
       if (kind === "transfer") {
         const b = beneficiaries.find((b) => b.id === destination);
         if (!b) throw new Error("اختاري مستفيدًا محفوظًا");
+        if (destination === `demo-${s.customer}`) throw new Error("اختاري حسابًا آخر للتحويل");
         label = `${b.name} — ${b.bank} — ****${b.last}`;
       }
       if (kind === "bill") {
@@ -154,35 +157,14 @@ export async function perform(input: z.infer<typeof actionSchema>) {
     }
     if (input.kind === "cancel") s.pending = null;
     if (input.kind === "confirm") {
-      const p = s.pending;
-      if (s.executed.includes(input.id ?? "")) return { ...s, demoRole: session.role };
-      if (!p || p.id !== input.id) throw new Error("انتهت صلاحية التأكيد");
-      if (p.kind === "protect") {
-        s.savings = validateDebit(s.savings, p.amount);
-        s.balance += p.amount;
-      } else {
-        s.balance = validateDebit(s.balance, p.amount);
-        if (p.kind === "save") s.savings += p.amount;
-        if (p.kind === "bill") {
-          const bill = s.bills.find((b) => b.id === p.destination);
-          if (bill) bill.paid = true;
-        }
-      }
-      s.transactions.unshift({
-        id: p.id,
-        name:
-          p.kind === "save"
-            ? "تحويل إلى الادخار"
-            : p.kind === "protect"
-              ? "تغطية المستحقات من الادخار"
-              : p.label,
-        amount: p.kind === "protect" ? p.amount : -p.amount,
-        date,
-        type: p.kind,
-      });
-      s.executed.push(p.id);
-      s.pending = null;
-      notify(`اكتملت العملية التجريبية بمبلغ ${p.amount} ريال. المرجع ${p.id.slice(0, 8)}`);
+      if (executeVirtual(s, input.id ?? "", date))
+        notify(`اكتملت العملية التجريبية. المرجع ${input.id?.slice(0, 8)}`);
+    }
+    if (input.kind === "selection") {
+      const product = products.find((p) => p.id === input.destination);
+      if (!product || !input.profile) throw new Error("اختاري منتجًا وملفًا ماليًا صالحًا");
+      s.selectedProduct = product.id;
+      s.profile = input.profile;
     }
     if (input.kind === "card") {
       s.cardFrozen = !s.cardFrozen;
@@ -193,12 +175,15 @@ export async function perform(input: z.infer<typeof actionSchema>) {
     if (input.kind === "submit") {
       const product = products.find((p) => p.id === input.destination);
       if (!product) throw new Error("المنتج غير موجود");
+      if (input.id && s.applications.some((a) => a.id === input.id))
+        return { ...s, demoRole: session.role };
       const a = assess(s.profile);
       if (a.missing) throw new Error("يرجى استكمال صافي الدخل والتحقق من البيانات");
-      const id = `FIN-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+      const id = input.id ?? `FIN-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
       s.applications.unshift({
         id,
         customer: s.name,
+        customerId: s.customer,
         product: product.id,
         purpose: input.text ?? product.name,
         amount: s.profile.amount,
@@ -213,27 +198,7 @@ export async function perform(input: z.infer<typeof actionSchema>) {
     }
     if (input.kind === "customer") {
       const customer = z.enum(["A", "B", "C"]).parse(input.id);
-      s.customer = customer;
-      s.name =
-        customer === "A" ? "لينا الفيفي" : customer === "B" ? "نورة العتيبي" : "سارة القحطاني";
-      s.balance = customer === "C" ? 1150 : customer === "B" ? 18400 : 24580.75;
-      s.profile = {
-        ...initialState.profile,
-        ...(customer === "C"
-          ? {
-              net: 9000,
-              gross: 10000,
-              basic: 8000,
-              housing: 1500,
-              bank: 3200,
-              familyLoan: 600,
-              extra: 2000,
-            }
-          : {}),
-        ...(customer === "B" ? { amount: 120000, down: 24000, balloon: 20 } : {}),
-      };
-      s.pending = null;
-      s.messages = [];
+      switchAccount(s, customer);
     }
   }
   await saveDemo(session, s);
@@ -251,13 +216,19 @@ export async function toolRead(name: string, args: Record<string, unknown>, s: B
   if (name === "searchBeneficiaries") {
     const { normalizeArabic } = await import("./engine");
     const query = normalizeArabic(z.string().parse(args["query"]));
-    return beneficiaries.filter((b) => normalizeArabic(b.name + " " + b.nickname).includes(query));
+    return beneficiaries.filter(
+      (b) =>
+        b.id !== `demo-${s.customer}` && normalizeArabic(b.name + " " + b.nickname).includes(query),
+    );
   }
   if (name === "getBills") return s.bills;
   if (name === "getCards") return { last: "3835", frozen: s.cardFrozen };
   if (name === "getFinancingCatalog") return products;
   if (name === "calculateAffordability") return assess(s.profile);
-  if (name === "getApplications") return s.applications;
+  if (name === "getApplications")
+    return s.applications.filter((a) =>
+      a.customerId ? a.customerId === s.customer : a.customer === s.name,
+    );
   if (name === "calculateSavingsOpportunity")
     return {
       suggested: safeSavings(

@@ -1,0 +1,92 @@
+import { accountSchema, initialState, type BankState } from "./state";
+import { validateDebit } from "./engine";
+
+export function demoAccount(id: string) {
+  const account = accountSchema.parse(structuredClone(initialState));
+  account.customer = id;
+  account.name = id === "B" ? "نورة العتيبي" : id === "C" ? "سارة القحطاني" : "لينا الفيفي";
+  account.balance = id === "B" ? 18400 : id === "C" ? 1150 : 24580.75;
+  if (id === "B") Object.assign(account.profile, { amount: 120000, down: 24000, balloon: 20 });
+  if (id === "C")
+    Object.assign(account.profile, {
+      net: 9000,
+      gross: 10000,
+      basic: 8000,
+      housing: 1500,
+      bank: 3200,
+      familyLoan: 600,
+      extra: 2000,
+    });
+  return account;
+}
+export function switchAccount(s: BankState, id: string) {
+  if (s.customer === id) return;
+  s.pending = null;
+  s.accounts[s.customer] = accountSchema.parse(s);
+  Object.assign(s, s.accounts[id] ?? demoAccount(id));
+  delete s.accounts[id];
+}
+export function executeVirtual(s: BankState, id: string, date: string) {
+  if (s.executed.includes(id)) return false;
+  const p = s.pending;
+  if (!p || p.id !== id) throw new Error("انتهت صلاحية التأكيد");
+  const source = p.kind === "protect" ? s.savings : s.balance;
+  const remaining = validateDebit(source, p.amount);
+  if (p.kind === "transfer" && p.destination === `demo-${s.customer}`)
+    throw new Error("اختاري حسابًا آخر للتحويل");
+  const bill =
+    p.kind === "bill" ? s.bills.find((b) => b.id === p.destination && !b.paid) : undefined;
+  if (p.kind === "bill" && (!bill || bill.amount !== p.amount))
+    throw new Error("الفاتورة غير متاحة للدفع");
+  if (p.kind === "protect") {
+    s.savings = remaining;
+    s.balance = Math.round((s.balance + p.amount) * 100) / 100;
+  } else {
+    s.balance = remaining;
+    if (p.kind === "save") s.savings = Math.round((s.savings + p.amount) * 100) / 100;
+    if (bill) bill.paid = true;
+    if (p.kind === "transfer" && p.destination.startsWith("demo-")) {
+      const targetId = p.destination.slice(5);
+      const target = s.accounts[targetId] ?? demoAccount(targetId);
+      target.balance = Math.round((target.balance + p.amount) * 100) / 100;
+      target.transactions.unshift({
+        id: p.id,
+        name: `تحويل وارد من ${s.name}`,
+        amount: p.amount,
+        date,
+        type: "transfer",
+      });
+      target.notifications.unshift({
+        id: p.id,
+        text: `تحويل تجريبي وارد بمبلغ ${p.amount} ريال`,
+        date,
+      });
+      s.accounts[targetId] = target;
+    }
+  }
+  s.transactions.unshift({
+    id: p.id,
+    name:
+      p.kind === "save"
+        ? "تحويل إلى الادخار"
+        : p.kind === "protect"
+          ? "تغطية المستحقات من الادخار"
+          : p.label,
+    amount: p.kind === "protect" ? p.amount : -p.amount,
+    date,
+    type: p.kind,
+  });
+  s.executed.push(p.id);
+  s.pending = null;
+  s.messages.push({
+    id: p.id,
+    role: "assistant",
+    parts: [
+      {
+        type: "text",
+        text: `اكتملت العملية التجريبية: ${p.label}، ${p.amount} ريال. الرصيد الجاري الآن ${s.balance} ريال، والادخار ${s.savings} ريال. المرجع ${p.id.slice(0, 8)}.`,
+      },
+    ],
+  });
+  return true;
+}

@@ -12,7 +12,6 @@ import {
   Search,
   ChevronDown,
   ShieldCheck,
-  Headphones,
   UserRound,
   PanelTop,
   Leaf,
@@ -22,10 +21,11 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { useState, type ReactNode } from "react";
 import { useBank } from "./provider";
+import { AssistantAvatar } from "./assistant-avatar";
 import { money } from "@/lib/banking/engine";
 export const navigation = [
   { to: "/", name: "الرئيسية", icon: Home },
-  { to: "/assistant", name: "المساعد الذكي", icon: Headphones },
+  { to: "/assistant", name: "المساعد الذكي", icon: AssistantAvatar },
   { to: "/transfers", name: "التحويلات", icon: ArrowLeftRight },
   { to: "/payments", name: "المدفوعات", icon: ReceiptText },
   { to: "/cards", name: "البطاقات", icon: CreditCard },
@@ -180,6 +180,19 @@ export function BankingShell({ children }: { children: ReactNode }) {
             ))}
         </DialogContent>
       </Dialog>
+      {path !== "/assistant" && (
+        <Button
+          asChild
+          variant="ghost"
+          size="icon"
+          className="assistant-float"
+          aria-label="المساعد الذكي"
+        >
+          <Link to="/assistant">
+            <AssistantAvatar className="h-12 w-12" />
+          </Link>
+        </Button>
+      )}
       <Confirmation />
     </div>
   );
