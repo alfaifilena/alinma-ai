@@ -1,6 +1,10 @@
 import { z } from "zod";
-export const money = (n: number) =>
-  new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
+export const money = (n: number | null | undefined) =>
+  n == null || !Number.isFinite(n)
+    ? "غير متاح"
+    : new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(
+        n,
+      );
 export const normalizeArabic = (s: string) =>
   s
     .replace(/[\u064B-\u065F\u0670]/g, "")
@@ -49,6 +53,7 @@ export const profileSchema = z.object({
   threshold: z.number().min(1).max(80),
   down: z.number().min(0),
   balloon: z.number().min(0).max(100),
+  requestedInstallment: z.number().min(0).max(1000000).nullable().optional(),
 });
 export type FinancialProfile = z.infer<typeof profileSchema>;
 export const defaultProfile: FinancialProfile = {
@@ -91,80 +96,74 @@ export const defaultProfile: FinancialProfile = {
   down: 0,
   balloon: 0,
 };
-export function installment(principal: number, months: number, rate: number, final = 0) {
+export function installment(principal: number, months: number, rate: number) {
   const r = rate / 1200;
-  if (r === 0) return Math.max(0, (principal - final) / months);
-  const factor = (1 + r) ** months;
-  return Math.max(0, ((principal - final / factor) * r) / (1 - 1 / factor));
+  if (r === 0) return principal / months;
+  return (principal * r) / (1 - (1 + r) ** -months);
 }
-export function assess(
-  p: FinancialProfile,
-  amount = p.amount,
-  months = p.months,
-  auto = false,
-  twoPayment = false,
-  estate = false,
-) {
-  const gross = p.basic + p.housing + p.transport + p.allowances;
-  const income = p.net + (p.extraVerified ? p.extra : 0);
+export function estimatePrincipalFromInstallment(payment: number, rate: number, months: number) {
+  if (payment <= 0 || months <= 0) return 0;
+  const r = rate / 100 / 12;
+  return r <= 0 ? payment * months : (payment * (1 - Math.pow(1 + r, -months))) / r;
+}
+export function assess(p: FinancialProfile) {
+  const missing =
+    [
+      p.gross,
+      p.net,
+      p.extra,
+      p.employerLoan,
+      p.familyLoan,
+      p.otherLoan,
+      p.bank,
+      p.otherBank,
+      p.requestedInstallment,
+      p.months,
+      p.rate,
+      p.threshold,
+      ...expenseFields.map(([k]) => p.expenses[k]),
+    ].some((v) => typeof v !== "number" || !Number.isFinite(v) || v < 0) ||
+    p.months <= 0 ||
+    p.threshold <= 0;
+  const gross = p.gross;
+  const income = gross + p.extra;
   const living = expenseFields.reduce((s, [k]) => s + (p.expenses[k] ?? 0), 0);
   const nonBank = p.employerLoan + p.familyLoan + p.otherLoan;
   const existing = p.bank + p.otherBank + nonBank;
-  const down = auto || estate ? p.down : 0;
-  const final = auto ? (amount * (twoPayment ? p.balloon || 50 : p.balloon)) / 100 : 0;
-  const adjustedDown = twoPayment ? amount - final : down;
-  const financed = Math.max(0, amount - adjustedDown);
-  // Deferred-principal structures pay the entered nominal profit monthly;
-  // principal is paid at maturity. No administrative fees are assumed.
-  const monthly = twoPayment
-    ? (financed * p.rate) / 1200
-    : installment(financed, months, p.rate, final);
-  const total = monthly * months + adjustedDown + final;
-  const cost = total - amount;
-  const dbr = income > 0 ? ((existing + monthly) / income) * 100 : 0;
+  const monthly = p.requestedInstallment ?? 0;
+  const totalBankDebt = p.bank + p.otherBank + monthly;
+  const commitments = totalBankDebt + nonBank;
+  const dbr = income > 0 ? (commitments / income) * 100 : commitments > 0 ? 100 : 0;
   const surplus = income - living - existing - monthly;
-  const capacity = Math.max(
-    0,
-    Math.min((income * p.threshold) / 100 - existing, income - living - existing),
-  );
-  const principal =
-    p.rate === 0
-      ? capacity * months
-      : (capacity * (1 - (1 + p.rate / 1200) ** -months)) / (p.rate / 1200);
-  const missing =
-    p.net <= 0 ||
-    p.net > p.gross ||
-    p.gross < gross ||
-    months < 1 ||
-    amount <= 0 ||
-    adjustedDown < 0 ||
-    adjustedDown > amount ||
-    final > financed;
+  const capacity = Math.max(0, (income * p.threshold) / 100 - commitments);
+  const principal = estimatePrincipalFromInstallment(capacity, p.rate, p.months);
   const status = missing
     ? "بيانات غير مكتملة"
-    : surplus < 0 || dbr > p.threshold
-      ? "قدرة مالية محدودة"
-      : surplus < 1000
-        ? "يحتاج مراجعة"
-        : "تقييم أولي مناسب";
+    : income <= 0 || dbr > p.threshold
+      ? "يتجاوز الحد المسموح"
+      : surplus < 0 || dbr > p.threshold * 0.88
+        ? "حدي / فائض محدود"
+        : "مؤهل للتمويل";
   return {
-    gross,
-    income,
-    living,
-    nonBank,
-    existing,
-    monthly,
-    total,
-    cost,
-    dbr,
-    surplus,
-    capacity,
-    principal,
-    financed,
-    final,
-    down: adjustedDown,
+    gross: missing ? null : gross,
+    income: missing ? null : income,
+    living: missing ? null : living,
+    nonBank: missing ? null : nonBank,
+    existing: missing ? null : existing,
+    monthly: missing ? null : monthly,
+    totalBankDebt: missing ? null : totalBankDebt,
+    total: null,
+    cost: null,
+    dbr: missing ? null : dbr,
+    surplus: missing ? null : surplus,
+    capacity: missing ? null : capacity,
+    principal: missing ? null : principal,
+    financed: null,
+    final: null,
+    down: null,
     status,
     missing,
+    available: !missing,
   };
 }
 export const safeSavings = (balance: number, upcoming: number, spending: number, buffer: number) =>

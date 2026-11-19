@@ -1,6 +1,10 @@
 # Alinma Smart AI
 
-- [x] Correct product-specific leasing, EV 50/50 and ownership refinancing calculations
+- [x] Restore original HTML calculation inputs and formulas in one shared engine
+- [x] Show missing and unsupported calculations honestly with a traceable breakdown
+- [x] Compare original presets and input variations against the actual HTML calculator
+
+- [x] Replace earlier leasing formulas with explicit unavailable pricing pending an authoritative model
 - [x] Enable confirmed internal transfers in both directions with persistent history
 - [x] Replace all assistant avatars with the premium cartoon robot
 - [x] Validate financial rules, banking persistence and financing/employee regression flows
@@ -27,4 +31,5 @@
 - Production employee authorization and separate employee accounts require the owner's employee identities and access policy.
 - Speech recognition depends on browser support and microphone permission; audible input has not been verified.
 - Existing-contract deferral and contract transfer have intake fields but no dedicated contract simulation engine.
+- All six auto products, including monthly/EV leasing, two-payment/50-50 and ownership refinancing, lack a product pricing model in the original reference; only general input-based affordability is available.
 - No real bank API, official pricing, disbursement or regulatory validation; reports are deterministic, not AI credit memos.

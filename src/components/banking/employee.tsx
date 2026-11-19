@@ -136,14 +136,15 @@ export function Employee() {
                     ["المصاريف", report.living],
                     ["القسط المقترح", report.monthly],
                     ["الفائض", report.surplus],
-                    ["دفعة التملك", report.final],
+                    ["أقصى قسط إضافي", report.capacity],
+                    ["أقصى مبلغ تقديري", report.principal],
                   ].map(([name, value]) => (
                     <div
                       className="flex justify-between border-b border-border py-3 text-xs"
                       key={String(name)}
                     >
                       <span>{name}</span>
-                      <strong>{money(Number(value))} ر.س</strong>
+                      <strong>{money(typeof value === "number" ? value : null)} ر.س</strong>
                     </div>
                   ))}
                   <p className="my-4 text-xs">
@@ -151,18 +152,23 @@ export function Employee() {
                   </p>
                   <p className="text-xs">
                     الدخل الإضافي:{" "}
-                    {app.profile.extraVerified ? "موثق تجريبيًا" : "غير موثق، مستبعد من الحسبة"}
+                    {app.profile.extraVerified ? "موثق تجريبيًا" : "غير موثق، محتسب كما في المرجع"}
                   </p>
                 </div>
                 <div>
                   <h3 className="mb-4 font-medium">النتائج والمخاطر</h3>
+                  <p className="mb-3 text-xs leading-7">
+                    {report.reason} إجمالي المدفوعات والتكلفة ودفعة التملك غير متاحة من المرجع.
+                  </p>
                   <p className="mb-3 text-sm">
-                    {report.status} · نسبة الاستقطاع {report.dbr.toFixed(1)}%
+                    {report.status} · نسبة الاستقطاع {report.dbr?.toFixed(1) ?? "غير متاح"}%
                   </p>
                   <p className="text-xs leading-7 text-muted-foreground">
                     هذا تقرير حسابي، لا يمثل تقييمًا ائتمانيًا رسميًا. راجعي إثبات الراتب، جهة
                     العمل، تقرير الالتزامات والعقد، وتحقق الدخل الإضافي.{" "}
-                    {report.surplus < 1000 ? "الفائض محدود ويحتاج مراجعة دقيقة." : ""}
+                    {report.surplus !== null && report.surplus < 0
+                      ? "الفائض محدود ويحتاج مراجعة دقيقة."
+                      : ""}
                   </p>
                   <h4 className="my-4 text-sm font-medium">سبب القرار / المعلومات المطلوبة</h4>
                   <textarea

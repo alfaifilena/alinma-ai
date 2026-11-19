@@ -34,7 +34,7 @@ use the editor.
 <!-- AGENT-MEMORY:BEGIN -->
 
 - Keep deterministic financial calculations and the shared product catalog in browser-safe banking modules; model text must never supply authoritative arithmetic.
-- Route product assessments through assessProduct so customer comparisons, assistant reads and employee reports share product-specific formulas; deferred-principal profit is monthly and ownership refinancing amortizes only the outstanding amount.
+- Route customer, comparison, assistant and employee calculations through assessProduct and the reference-derived assess engine; use an explicit requested installment, never infer missing inputs or unsupported product pricing.
 - Represent unrestricted internal transfers as source/destination-scoped pending operations distinct from safe-savings recommendations so both account directions use the same confirmed atomic ledger.
 - Store synthetic demo state behind a private HTTP-only session cookie and service-scoped storage with revision checks; no browser identity or role is authoritative for actions.
 - Use Secure, SameSite=None, Partitioned HTTP-only demo cookies for embedded previews; mutations require an existing cookie and must never silently create a replacement session.

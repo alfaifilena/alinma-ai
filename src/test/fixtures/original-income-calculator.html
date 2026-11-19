@@ -1,0 +1,1678 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Client Income & Loan Eligibility Assessment | تقييم دخل العميل وأهلية التمويل</title>
+  <!-- Load Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Load Google Fonts: Inter & IBM Plex Sans Arabic -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'IBM Plex Sans Arabic', 'sans-serif'],
+            arabic: ['IBM Plex Sans Arabic', 'Inter', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#eef6ff',
+              100: '#d9ebff',
+              500: '#0f62fe',
+              600: '#0353e9',
+              700: '#0043ce',
+              800: '#05389e',
+              900: '#0a2e78',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Smooth font switching and clean numeric tabular alignment */
+    body[dir="rtl"] {
+      font-family: 'IBM Plex Sans Arabic', 'Inter', sans-serif;
+    }
+    body[dir="ltr"] {
+      font-family: 'Inter', 'IBM Plex Sans Arabic', sans-serif;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    /* Custom subtle range slider styling */
+    input[type="range"].brand-slider {
+      accent-color: #0f62fe;
+    }
+    /* Remove number input spinners for cleaner financial UI */
+    input[type="number"].no-spinner::-webkit-inner-spin-button,
+    input[type="number"].no-spinner::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"].no-spinner {
+      -moz-appearance: textfield;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased selection:bg-brand-100 selection:text-brand-900">
+  <!-- Top Navigation & Language Bar -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-brand-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+          <!-- Inline SVG Financial Calculator Icon -->
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+          </svg>
+        </div>
+        <div class="truncate">
+          <h1 id="app-title" class="text-sm sm:text-base font-bold text-slate-900 truncate">
+            Client Income &amp; Loan Eligibility Assessment
+          </h1>
+          <p id="app-subtitle" class="text-xs text-slate-500 truncate hidden sm:block">
+            Income, Non-Bank &amp; Monthly Expenses Analysis • Debt Burden Ratio (DBR)
+          </p>
+        </div>
+      </div>
+
+      <!-- Language Toggle & Quick Actions -->
+      <div class="flex items-center gap-2 shrink-0">
+        <button
+          type="button"
+          id="btn-copy-summary"
+          class="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition cursor-pointer"
+        >
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+          </svg>
+          <span id="txt-copy-summary">Copy Summary</span>
+        </button>
+
+        <button
+          type="button"
+          id="btn-lang-toggle"
+          class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-brand-600 hover:bg-brand-700 text-white shadow-sm transition cursor-pointer"
+          aria-label="Switch Language between English and Arabic"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 5h12M9 3v2m1.048 9.5A18.022 18.022 0 016.412 9m6.088 9h7M11 21l5-10 5 10M12.751 5C11.783 10.77 8.07 15.61 3 18.129" />
+          </svg>
+          <span id="txt-lang-label">العربية</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Toast / Status Banner (replaces alert()) -->
+  <div id="toast-banner" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden transition-all duration-300">
+    <div id="toast-inner" class="px-4 py-2.5 rounded-xl shadow-lg text-xs sm:text-sm font-medium bg-slate-900 text-white flex items-center gap-2">
+      <span id="toast-text"></span>
+    </div>
+  </div>
+
+  <!-- Main Content Container -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+    <!-- Presets & Disclaimer Bar -->
+    <div class="mb-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
+      <div class="flex flex-wrap items-center gap-2">
+        <span id="txt-presets-label" class="text-xs font-semibold uppercase tracking-wider text-slate-500 me-1">
+          Scenarios:
+        </span>
+        <button
+          type="button"
+          id="preset-personal"
+          class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-brand-50 text-brand-700 hover:bg-brand-100 border border-brand-200 transition cursor-pointer"
+        >
+          Standard Personal Loan
+        </button>
+        <button
+          type="button"
+          id="preset-realestate"
+          class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 transition cursor-pointer"
+        >
+          Real Estate Financing Scenario
+        </button>
+        <button
+          type="button"
+          id="preset-reset"
+          class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200 transition cursor-pointer"
+        >
+          Reset Form
+        </button>
+      </div>
+
+      <p id="txt-disclaimer" class="text-xs text-slate-500 leading-relaxed max-w-2xl">
+        Illustrative rule-of-thumb calculator only — not a formal credit approval or binding bank offer. DBR thresholds vary by lender, credit bureau score, and regulatory tier.
+      </p>
+    </div>
+
+    <!-- Responsive Two-Column Layout: Form (7 cols) + Live Eligibility & Summary Panel (5 cols) -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <!-- LEFT / MAIN FORM COLUMN -->
+      <form id="eligibility-form" class="lg:col-span-7 space-y-6" novalidate>
+        <!-- SECTION 1: GENERAL CLIENT INFORMATION -->
+        <section class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+          <div class="px-5 py-4 bg-slate-50/80 border-b border-slate-200 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+              <span class="w-7 h-7 rounded-lg bg-brand-600 text-white text-xs font-bold flex items-center justify-center shrink-0">1</span>
+              <div>
+                <h2 id="sec1-title" class="text-sm sm:text-base font-bold text-slate-900">
+                  General Client Information
+                </h2>
+                <p id="sec1-sub" class="text-xs text-slate-500">معلومات عامة عن العميل</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="p-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <!-- Employment Sector -->
+            <div>
+              <label for="employment-sector" class="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">
+                <span id="lbl-sector">Employment Sector</span>
+                <span class="text-slate-400 font-normal mx-1">|</span>
+                <span class="text-slate-500 font-normal">قطاع العمل</span>
+              </label>
+              <select
+                id="employment-sector"
+                name="employmentSector"
+                class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-brand-600 focus:ring-2 focus:ring-brand-500/20 outline-none transition"
+              >
+                <option value="government" data-en="Government Sector" data-ar="القطاع الحكومي">Government Sector</option>
+                <option value="semi_gov" data-en="Semi-Government / State-Owned" data-ar="شبه حكومي">Semi-Government / State-Owned</option>
+                <option value="private" data-en="Private Sector" data-ar="القطاع الخاص">Private Sector</option>
+                <option value="military" data-en="Military / Security" data-ar="القطاع العسكري">Military / Security</option>
+                <option value="self_employed" data-en="Self-Employed / Business Owner" data-ar="عمل حر / منشأة خاصة">Self-Employed / Business Owner</option>
+                <option value="retired" data-en="Retired" data-ar="متقاعد">Retired</option>
+              </select>
+            </div>
+
+            <!-- Nationality -->
+            <div>
+              <label for="nationality" class="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">
+                <span id="lbl-nationality">Nationality</span>
+                <span class="text-slate-400 font-normal mx-1">|</span>
+                <span class="text-slate-500 font-normal">الجنسية</span>
+              </label>
+              <select
+                id="nationality"
+                name="nationality"
+                class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-brand-600 focus:ring-2 focus:ring-brand-500/20 outline-none transition"
+              >
+                <option value="saudi" data-en="Saudi" data-ar="سعودي">Saudi</option>
+                <option value="gcc" data-en="GCC Citizen" data-ar="مواطن خليجي">GCC Citizen</option>
+                <option value="resident" data-en="Non-Saudi Resident (Iqama)" data-ar="مقيم غير سعودي">Non-Saudi Resident (Iqama)</option>
+              </select>
+            </div>
+
+            <!-- Real Estate Financing Toggle -->
+            <div class="sm:col-span-2 bg-slate-50 border border-slate-200/80 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div>
+                <p id="lbl-realestate" class="text-xs sm:text-sm font-semibold text-slate-800">
+                  Is this calculation for real estate financing?
+                </p>
+                <p class="text-xs text-slate-500">هل الحسبة لتمويل عقاري</p>
+              </div>
+              <div class="flex items-center gap-2 shrink-0" role="group" aria-label="Real Estate Financing">
+                <button
+                  type="button"
+                  id="btn-re-yes"
+                  data-val="yes"
+                  class="re-toggle-btn px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold border transition cursor-pointer"
+                >
+                  <span id="txt-yes">Yes (نعم)</span>
+                </button>
+                <button
+                  type="button"
+                  id="btn-re-no"
+                  data-val="no"
+                  class="re-toggle-btn px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold border transition cursor-pointer"
+                >
+                  <span id="txt-no">No (لا)</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Employer Category -->
+            <div>
+              <label for="employer-category" class="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">
+                <span id="lbl-employer-cat">Employer Category</span>
+                <span class="text-slate-400 font-normal mx-1">|</span>
+                <span class="text-slate-500 font-normal">فئة جهة العمل</span>
+              </label>
+              <select
+                id="employer-category"
+                name="employerCategory"
+                class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-brand-600 focus:ring-2 focus:ring-brand-500/20 outline-none transition"
+              >
+                <option value="cat_a" data-en="Category A (Approved / Tier 1)" data-ar="الفئة أ (معتمدة / أولى)">Category A (Approved / Tier 1)</option>
+                <option value="cat_b" data-en="Category B (Standard Approved)" data-ar="الفئة ب (معتمدة قياسية)">Category B (Standard Approved)</option>
+                <option value="cat_c" data-en="Category C (Conditional / Non-Listed)" data-ar="الفئة ج (مشروطة / غير مدرجة)">Category C (Conditional / Non-Listed)</option>
+              </select>
+            </div>
+
+            <!-- Company Name -->
+            <div>
+              <label for="company-name" class="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">
+                <span id="lbl-company">Company Name</span>
+                <span class="text-slate-400 font-normal mx-1">|</span>
+                <span class="text-slate-500 font-normal">اسم الشركة</span>
+              </label>
+              <input
+                type="text"
+                id="company-name"
+                name="companyName"
+                placeholder="e.g. Saudi Aramco / Ministry of Health"
+                class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-brand-600 focus:ring-2 focus:ring-brand-500/20 outline-none transition"
+              />
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION 2: INCOME CALCULATION -->
+        <section class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+          <div class="px-5 py-4 bg-slate-50/80 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+              <span class="w-7 h-7 rounded-lg bg-emerald-600 text-white text-xs font-bold flex items-center justify-center shrink-0">2</span>
+              <div>
+                <h2 id="sec2-title" class="text-sm sm:text-base font-bold text-slate-900">
+                  Income Calculation
+                </h2>
+                <p id="sec2-sub" class="text-xs text-slate-500">عشان نحسب دخله نحتاج</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              id="btn-sum-salary"
+              class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 transition cursor-pointer"
+            >
+              <span id="txt-sum-salary">Auto-Sum Gross from Components</span>
+            </button>
+          </div>
+
+          <div class="p-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <!-- Gross Salary -->
+            <div class="sm:col-span-2 bg-emerald-50/50 border border-emerald-200/80 rounded-xl p-3.5">
+              <label for="gross-salary" class="block text-xs sm:text-sm font-bold text-slate-800 mb-1.5">
+                <span id="lbl-gross">Gross Salary</span>
+                <span class="text-slate-400 font-normal mx-1">|</span>
+                <span class="text-slate-600 font-normal">اجمالي الراتب</span>
+              </label>
+              <div class="relative flex items-center">
+                <input
+                  type="number"
+                  min="0"
+                  step="100"
+                  id="gross-salary"
+                  name="grossSalary"
+                  class="calc-input no-spinner w-full rounded-xl border border-emerald-300 bg-white px-3.5 py-2.5 text-sm sm:text-base font-bold text-slate-900 tabular-nums focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 outline-none transition"
+                />
+                <span class="curr-badge absolute end-3 text-xs font-semibold text-slate-500 pointer-events-none">SAR</span>
+              </div>
+            </div>
+
+            <!-- Basic Salary -->
+            <div>
+              <label for="basic-salary" class="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">
+                <span id="lbl-basic">Basic Salary</span>
+                <span class="text-slate-400 font-normal mx-1">|</span>
+                <span class="text-slate-500 font-normal">الراتب الأساسي</span>
+              </label>
+              <div class="relative flex items-center">
+                <input
+                  type="number"
+                  min="0"
+                  step="100"
+                  id="basic-salary"
+                  name="basicSalary"
+                  class="calc-input no-spinner w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 tabular-nums focus:border-brand-600 focus:ring-2 focus:ring-brand-500/20 outline-none transition"
+                />
+                <span class="curr-badge absolute end-3 text-xs font-medium text-slate-400 pointer-events-none">SAR</span>
+              </div>
+            </div>
+
+            <!-- Housing Allowance -->
+            <div>
+              <label for="housing-allowance" class="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">
+                <span id="lbl-housing-allow">Housing Allowance</span>
+                <span class="text-slate-400 font-normal mx-1">|</span>
+                <span class="text-slate-500 font-normal">بدل السكن</span>
+              </label>
+              <div class="relative flex items-center">
+                <input
+                  type="number"
+                  min="0"
+                  step="50"
+                  id="housing-allowance"
+                  name="housingAllowance"
+                  class="calc-input no-spinner w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 tabular-nums focus:border-brand-600 focus:ring-2 focus:ring-brand-500/20 outline-none transition"
+                />
+                <span class="curr-badge absolute end-3 text-xs font-medium text-slate-400 pointer-events-none">SAR</span>
+              </div>
+            </div>
+
+            <!-- Transport Allowance -->
+            <div>
+              <label for="transport-allowance" class="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">
+                <span id="lbl-transport-allow">Transport Allowance</span>
+                <span class="text-slate-400 font-normal mx-1">|</span>
+                <span class="text-slate-500 font-normal">بدل النقل</span>
+              </label>
+              <div class="relative flex items-center">
+                <input
+                  type="number"
+                  min="0"
+                  step="50"
+                  id="transport-allowance"
+                  name="transportAllowance"
+                  class="calc-input no-spinner w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 tabular-nums focus:border-brand-600 focus:ring-2 focus:ring-brand-500/20 outline-none transition"
+                />
+                <span class="curr-badge absolute end-3 text-xs font-medium text-slate-400 pointer-events-none">SAR</span>
+              </div>
+            </div>
+
+            <!-- Other Allowances -->
+            <div>
+              <label for="other-allowances" class="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">
+                <span id="lbl-other-allow">Other Allowances</span>
+                <span class="text-slate-400 font-normal mx-1">|</span>
+                <span class="text-slate-500 font-normal">بدلات اخرى</span>
+              </label>
+              <div class="relative flex items-center">
+                <input
+                  type="number"
+                  min="0"
+                  step="50"
+                  id="other-allowances"
+                  name="otherAllowances"
+                  class="calc-input no-spinner w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 tabular-nums focus:border-brand-600 focus:ring-2 focus:ring-brand-500/20 outline-none transition"
+                />
+                <span class="curr-badge absolute end-3 text-xs font-medium text-slate-400 pointer-events-none">SAR</span>
+              </div>
+            </div>
+
+            <!-- Salary After GOSI Deduction ("قوسي" = GOSI) -->
+            <div>
+              <label for="salary-after-gosi" class="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">
+                <span id="lbl-gosi">Salary After GOSI Deduction</span>
+                <span class="text-slate-400 font-normal mx-1">|</span>
+                <span class="text-slate-500 font-normal">الراتب بعد استقطاع قوسي</span>
+              </label>
+              <div class="relative flex items-center">
+                <input
+                  type="number"
+                  min="0"
+                  step="50"
+                  id="salary-after-gosi"
+                  name="salaryAfterGosi"
+                  class="calc-input no-spinner w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 tabular-nums focus:border-brand-600 focus:ring-2 focus:ring-brand-500/20 outline-none transition"
+                />
+                <span class="curr-badge absolute end-3 text-xs font-medium text-slate-400 pointer-events-none">SAR</span>
+              </div>
+              <p id="hint-gosi" class="mt-1 text-[11px] text-slate-500">
+                Note: "قوسي" refers to GOSI / Social Insurance deduction (التأمينات الاجتماعية).
+              </p>
+            </div>
+
+            <!-- Other Income Sources to Mention -->
+            <div>
+              <label for="other-income" class="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">
+                <span id="lbl-other-income">Other Income Sources to Mention</span>
+                <span class="text-slate-400 font-normal mx-1">|</span>
+                <span class="text-slate-500 font-normal">مصادر دخل اخرى يجب ذكرها</span>
+              </label>
+              <div class="relative flex items-center">
+                <input
+                  type="number"
+                  min="0"
+                  step="100"
+                  id="other-income"
+                  name="otherIncome"
+                  class="calc-input no-spinner w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 tabular-nums focus:border-brand-600 focus:ring-2 focus:ring-brand-500/20 outline-none transition"
+                />
+                <span class="curr-badge absolute end-3 text-xs font-medium text-slate-400 pointer-events-none">SAR</span>
+              </div>
+            </div>
+
+            <!-- Optional Notes on Other Income -->
+            <div class="sm:col-span-2">
+              <label for="other-income-notes" class="block text-xs font-medium text-slate-600 mb-1">
+                <span id="lbl-other-income-notes">Additional Income Details (Optional)</span>
+                <span class="text-slate-400 mx-1">|</span>
+                <span>تفاصيل مصادر الدخل الأخرى (اختياري)</span>
+              </label>
+              <input
+                type="text"
+                id="other-income-notes"
+                name="otherIncomeNotes"
+                placeholder="e.g., rental property income, freelance retainer, dividend..."
+                class="w-full rounded-xl border border-slate-200 bg-slate-50/60 px-3.5 py-2 text-xs sm:text-sm text-slate-800 focus:bg-white focus:border-brand-600 focus:ring-2 focus:ring-brand-500/20 outline-none transition"
+              />
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION 3: NON-BANK OBLIGATIONS / EXPENSES -->
+        <section class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+          <div class="px-5 py-4 bg-slate-50/80 border-b border-slate-200 flex items-center gap-2.5">
+            <span class="w-7 h-7 rounded-lg bg-amber-600 text-white text-xs font-bold flex items-center justify-center shrink-0">3</span>
+            <div>
+              <h2 id="sec3-title" class="text-sm sm:text-base font-bold text-slate-900">
+                Non-Bank Obligations / Expenses
+              </h2>
+              <p id="sec3-sub" class="text-xs text-slate-500">مصاريف غير بنكية</p>
+            </div>
+          </div>
+
+          <div class="p-5 grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <!-- Employer Financing / Loan -->
+            <div>
+              <label for="employer-loan" class="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">
+                <span id="lbl-emp-loan">Employer Financing / Loan</span>
+                <span class="block text-xs text-slate-500 font-normal mt-0.5">تمويل من جهة العمل</span>
+              </label>
+              <div class="relative flex items-center">
+                <input
+                  type="number"
+                  min="0"
+                  step="50"
+                  id="employer-loan"
+                  name="employerLoan"
+                  class="calc-input no-spinner w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 tabular-nums focus:border-brand-600 focus:ring-2 focus:ring-brand-500/20 outline-none transition"
+                />
+                <span class="curr-badge absolute end-3 text-xs font-medium text-slate-400 pointer-events-none">SAR</span>
+              </div>
+            </div>
+
+            <!-- Loan/Advance from Friends & Relatives -->
+            <div>
+              <label for="family-loan" class="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">
+                <span id="lbl-fam-loan">Loan/Advance from Friends &amp; Relatives</span>
+                <span class="block text-xs text-slate-500 font-normal mt-0.5">سلفة من الأصدقاء و الاقارب</span>
+              </label>
+              <div class="relative flex items-center">
+                <input
+                  type="number"
+                  min="0"
+                  step="50"
+                  id="family-loan"
+                  name="familyLoan"
+                  class="calc-input no-spinner w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 tabular-nums focus:border-brand-600 focus:ring-2 focus:ring-brand-500/20 outline-none transition"
+                />
+                <span class="curr-badge absolute end-3 text-xs font-medium text-slate-400 pointer-events-none">SAR</span>
+              </div>
+            </div>
+
+            <!-- Other Non-Bank Sources/Obligations -->
+            <div>
+              <label for="other-nonbank" class="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">
+                <span id="lbl-other-nonbank">Other Sources/Obligations</span>
+                <span class="block text-xs text-slate-500 font-normal mt-0.5">مصادر اخرى</span>
+              </label>
+              <div class="relative flex items-center">
+                <input
+                  type="number"
+                  min="0"
+                  step="50"
+                  id="other-nonbank"
+                  name="otherNonbank"
+                  class="calc-input no-spinner w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 tabular-nums focus:border-brand-600 focus:ring-2 focus:ring-brand-500/20 outline-none transition"
+                />
+                <span class="curr-badge absolute end-3 text-xs font-medium text-slate-400 pointer-events-none">SAR</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION 4: MONTHLY EXPENSES -->
+        <section class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+          <div class="px-5 py-4 bg-slate-50/80 border-b border-slate-200 flex items-center gap-2.5">
+            <span class="w-7 h-7 rounded-lg bg-rose-600 text-white text-xs font-bold flex items-center justify-center shrink-0">4</span>
+            <div>
+              <h2 id="sec4-title" class="text-sm sm:text-base font-bold text-slate-900">
+                Monthly Expenses
+              </h2>
+              <p id="sec4-sub" class="text-xs text-slate-500">مصاريفه الشهرية</p>
+            </div>
+          </div>
+
+          <div class="p-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <!-- Food Expenses -->
+            <div>
+              <label for="exp-food" class="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">
+                <span id="lbl-exp-food">Food Expenses</span>
+                <span class="text-slate-400 font-normal mx-1">|</span>
+                <span class="text-slate-500 font-normal">مصاريف الأغذية</span>
+              </label>
+              <div class="relative flex items-center">
+                <input type="number" min="0" step="50" id="exp-food" name="expFood" class="calc-input no-spinner w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 tabular-nums focus:border-brand-600 focus:ring-2 focus:ring-brand-500/20 outline-none transition" />
+                <span class="curr-badge absolute end-3 text-xs font-medium text-slate-400 pointer-events-none">SAR</span>
+              </div>
+            </div>
+
+            <!-- Housing Rent -->
+            <div>
+              <label for="exp-rent" class="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">
+                <span id="lbl-exp-rent">Housing Rent</span>
+                <span class="text-slate-400 font-normal mx-1">|</span>
+                <span class="text-slate-500 font-normal">ايجار السكن</span>
+              </label>
+              <div class="relative flex items-center">
+                <input type="number" min="0" step="50" id="exp-rent" name="expRent" class="calc-input no-spinner w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 tabular-nums focus:border-brand-600 focus:ring-2 focus:ring-brand-500/20 outline-none transition" />
+                <span class="curr-badge absolute end-3 text-xs font-medium text-slate-400 pointer-events-none">SAR</span>
+              </div>
+            </div>
+
+            <!-- Domestic Worker Wages -->
+            <div>
+              <label for="exp-domestic" class="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">
+                <span id="lbl-exp-domestic">Domestic Worker Wages</span>
+                <span class="text-slate-400 font-normal mx-1">|</span>
+                <span class="text-slate-500 font-normal">اجور العمالة المنزلية</span>
+              </label>
+              <div class="relative flex items-center">
+                <input type="number" min="0" step="50" id="exp-domestic" name="expDomestic" class="calc-input no-spinner w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 tabular-nums focus:border-brand-600 focus:ring-2 focus:ring-brand-500/20 outline-none transition" />
+                <span class="curr-badge absolute end-3 text-xs font-medium text-slate-400 pointer-events-none">SAR</span>
+              </div>
+            </div>
+
+            <!-- Education -->
+            <div>
+              <label for="exp-education" class="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">
+                <span id="lbl-exp-education">Education</span>
+                <span class="text-slate-400 font-normal mx-1">|</span>
+                <span class="text-slate-500 font-normal">التعليم</span>
+              </label>
+              <div class="relative flex items-center">
+                <input type="number" min="0" step="50" id="exp-education" name="expEducation" class="calc-input no-spinner w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 tabular-nums focus:border-brand-600 focus:ring-2 focus:ring-brand-500/20 outline-none transition" />
+                <span class="curr-badge absolute end-3 text-xs font-medium text-slate-400 pointer-events-none">SAR</span>
+              </div>
+            </div>
+
+            <!-- Healthcare -->
+            <div>
+              <label for="exp-health" class="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">
+                <span id="lbl-exp-health">Healthcare</span>
+                <span class="text-slate-400 font-normal mx-1">|</span>
+                <span class="text-slate-500 font-normal">الرعاية الصحية</span>
+              </label>
+              <div class="relative flex items-center">
+                <input type="number" min="0" step="50" id="exp-health" name="expHealth" class="calc-input no-spinner w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 tabular-nums focus:border-brand-600 focus:ring-2 focus:ring-brand-500/20 outline-none transition" />
+                <span class="curr-badge absolute end-3 text-xs font-medium text-slate-400 pointer-events-none">SAR</span>
+              </div>
+            </div>
+
+            <!-- Transportation Expenses -->
+            <div>
+              <label for="exp-transport" class="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">
+                <span id="lbl-exp-transport">Transportation Expenses</span>
+                <span class="text-slate-400 font-normal mx-1">|</span>
+                <span class="text-slate-500 font-normal">مصاريف النقل</span>
+              </label>
+              <div class="relative flex items-center">
+                <input type="number" min="0" step="50" id="exp-transport" name="expTransport" class="calc-input no-spinner w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 tabular-nums focus:border-brand-600 focus:ring-2 focus:ring-brand-500/20 outline-none transition" />
+                <span class="curr-badge absolute end-3 text-xs font-medium text-slate-400 pointer-events-none">SAR</span>
+              </div>
+            </div>
+
+            <!-- Telecom / Communications -->
+            <div>
+              <label for="exp-telecom" class="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">
+                <span id="lbl-exp-telecom">Telecom / Communications</span>
+                <span class="text-slate-400 font-normal mx-1">|</span>
+                <span class="text-slate-500 font-normal">مصاريف الاتصالات</span>
+              </label>
+              <div class="relative flex items-center">
+                <input type="number" min="0" step="50" id="exp-telecom" name="expTelecom" class="calc-input no-spinner w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 tabular-nums focus:border-brand-600 focus:ring-2 focus:ring-brand-500/20 outline-none transition" />
+                <span class="curr-badge absolute end-3 text-xs font-medium text-slate-400 pointer-events-none">SAR</span>
+              </div>
+            </div>
+
+            <!-- Individual, Home & Car Insurance -->
+            <div>
+              <label for="exp-insurance" class="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">
+                <span id="lbl-exp-insurance">Individual, Home &amp; Car Insurance</span>
+                <span class="block text-xs text-slate-500 font-normal mt-0.5">التأمين للفرد، البيت و السيارة</span>
+              </label>
+              <div class="relative flex items-center">
+                <input type="number" min="0" step="50" id="exp-insurance" name="expInsurance" class="calc-input no-spinner w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 tabular-nums focus:border-brand-600 focus:ring-2 focus:ring-brand-500/20 outline-none transition" />
+                <span class="curr-badge absolute end-3 text-xs font-medium text-slate-400 pointer-events-none">SAR</span>
+              </div>
+            </div>
+
+            <!-- Other Monthly Expenses -->
+            <div>
+              <label for="exp-other" class="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">
+                <span id="lbl-exp-other">Other Expenses</span>
+                <span class="text-slate-400 font-normal mx-1">|</span>
+                <span class="text-slate-500 font-normal">مصاريف اخرى</span>
+              </label>
+              <div class="relative flex items-center">
+                <input type="number" min="0" step="50" id="exp-other" name="expOther" class="calc-input no-spinner w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 tabular-nums focus:border-brand-600 focus:ring-2 focus:ring-brand-500/20 outline-none transition" />
+                <span class="curr-badge absolute end-3 text-xs font-medium text-slate-400 pointer-events-none">SAR</span>
+              </div>
+            </div>
+
+            <!-- Future Expenses -->
+            <div>
+              <label for="exp-future" class="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">
+                <span id="lbl-exp-future">Future Expenses</span>
+                <span class="text-slate-400 font-normal mx-1">|</span>
+                <span class="text-slate-500 font-normal">مصاريف مستقبلية</span>
+              </label>
+              <div class="relative flex items-center">
+                <input type="number" min="0" step="50" id="exp-future" name="expFuture" class="calc-input no-spinner w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 tabular-nums focus:border-brand-600 focus:ring-2 focus:ring-brand-500/20 outline-none transition" />
+                <span class="curr-badge absolute end-3 text-xs font-medium text-slate-400 pointer-events-none">SAR</span>
+              </div>
+            </div>
+
+            <!-- Family Expenses Abroad -->
+            <div class="sm:col-span-2">
+              <label for="exp-abroad" class="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">
+                <span id="lbl-exp-abroad">Family Expenses Abroad</span>
+                <span class="text-slate-400 font-normal mx-1">|</span>
+                <span class="text-slate-500 font-normal">مصاريف العائلة في حال كانوا فالخارج</span>
+              </label>
+              <div class="relative flex items-center">
+                <input type="number" min="0" step="50" id="exp-abroad" name="expAbroad" class="calc-input no-spinner w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 tabular-nums focus:border-brand-600 focus:ring-2 focus:ring-brand-500/20 outline-none transition" />
+                <span class="curr-badge absolute end-3 text-xs font-medium text-slate-400 pointer-events-none">SAR</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION 5: BANK OBLIGATIONS, LOAN PARAMETERS & DBR THRESHOLD -->
+        <section class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+          <div class="px-5 py-4 bg-slate-50/80 border-b border-slate-200 flex items-center gap-2.5">
+            <span class="w-7 h-7 rounded-lg bg-indigo-600 text-white text-xs font-bold flex items-center justify-center shrink-0">5</span>
+            <div>
+              <h2 id="sec5-title" class="text-sm sm:text-base font-bold text-slate-900">
+                Bank Obligations &amp; Loan Parameters
+              </h2>
+              <p id="sec5-sub" class="text-xs text-slate-500">الالتزامات البنكية الشهرية الحالية ومعايير التمويل</p>
+            </div>
+          </div>
+
+          <div class="p-5 space-y-5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <!-- Existing Monthly Bank/Debt Obligations -->
+              <div>
+                <label for="existing-bank-debt" class="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">
+                  <span id="lbl-existing-debt">Existing Monthly Bank/Debt Obligations</span>
+                  <span class="block text-xs text-slate-500 font-normal mt-0.5">الالتزامات البنكية الشهرية الحالية</span>
+                </label>
+                <div class="relative flex items-center">
+                  <input type="number" min="0" step="50" id="existing-bank-debt" name="existingBankDebt" class="calc-input no-spinner w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 tabular-nums focus:border-brand-600 focus:ring-2 focus:ring-brand-500/20 outline-none transition" />
+                  <span class="curr-badge absolute end-3 text-xs font-medium text-slate-400 pointer-events-none">SAR</span>
+                </div>
+              </div>
+
+              <!-- Requested Monthly Loan Installment -->
+              <div>
+                <label for="requested-installment" class="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">
+                  <span id="lbl-req-installment">Requested Monthly Loan Installment</span>
+                  <span class="block text-xs text-slate-500 font-normal mt-0.5">القسط الشهري المطلوب للتمويل</span>
+                </label>
+                <div class="relative flex items-center">
+                  <input type="number" min="0" step="50" id="requested-installment" name="requestedInstallment" class="calc-input no-spinner w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 tabular-nums focus:border-brand-600 focus:ring-2 focus:ring-brand-500/20 outline-none transition" />
+                  <span class="curr-badge absolute end-3 text-xs font-medium text-slate-400 pointer-events-none">SAR</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Sliders: Max DBR Threshold, Tenure (Years), Annual Profit/Interest Rate -->
+            <div class="pt-2 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-3 gap-5">
+              <!-- Max DBR Threshold Slider -->
+              <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200/70">
+                <div class="flex items-center justify-between gap-2 mb-1.5">
+                  <label for="max-dbr-slider" id="lbl-max-dbr" class="text-xs font-semibold text-slate-700">
+                    Max DBR Threshold
+                  </label>
+                  <span id="val-max-dbr" class="text-xs font-bold text-brand-700 tabular-nums">33.3%</span>
+                </div>
+                <input
+                  type="range"
+                  id="max-dbr-slider"
+                  min="15"
+                  max="70"
+                  step="0.5"
+                  value="33.3"
+                  class="calc-input brand-slider w-full cursor-pointer"
+                />
+                <div class="mt-1.5 flex flex-wrap gap-1">
+                  <button type="button" data-dbr="33.33" class="dbr-preset px-2 py-0.5 rounded text-[11px] font-medium bg-white border border-slate-200 hover:border-brand-400 text-slate-600 cursor-pointer">33.3%</button>
+                  <button type="button" data-dbr="50" class="dbr-preset px-2 py-0.5 rounded text-[11px] font-medium bg-white border border-slate-200 hover:border-brand-400 text-slate-600 cursor-pointer">50%</button>
+                  <button type="button" data-dbr="65" class="dbr-preset px-2 py-0.5 rounded text-[11px] font-medium bg-white border border-slate-200 hover:border-brand-400 text-slate-600 cursor-pointer">65%</button>
+                </div>
+              </div>
+
+              <!-- Loan Tenure Slider (Years) -->
+              <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200/70">
+                <div class="flex items-center justify-between gap-2 mb-1.5">
+                  <label for="tenure-slider" id="lbl-tenure" class="text-xs font-semibold text-slate-700">
+                    Loan Tenure (Years)
+                  </label>
+                  <span id="val-tenure" class="text-xs font-bold text-brand-700 tabular-nums">5 yrs</span>
+                </div>
+                <input
+                  type="range"
+                  id="tenure-slider"
+                  min="1"
+                  max="25"
+                  step="1"
+                  value="5"
+                  class="calc-input brand-slider w-full cursor-pointer"
+                />
+                <p id="hint-tenure" class="mt-1.5 text-[11px] text-slate-500">
+                  Up to 5 yrs personal / up to 25 yrs real estate.
+                </p>
+              </div>
+
+              <!-- Annual Profit/Interest Rate Slider -->
+              <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200/70">
+                <div class="flex items-center justify-between gap-2 mb-1.5">
+                  <label for="rate-slider" id="lbl-rate" class="text-xs font-semibold text-slate-700">
+                    Annual Profit / APR (%)
+                  </label>
+                  <span id="val-rate" class="text-xs font-bold text-brand-700 tabular-nums">4.5%</span>
+                </div>
+                <input
+                  type="range"
+                  id="rate-slider"
+                  min="1.0"
+                  max="18.0"
+                  step="0.25"
+                  value="4.5"
+                  class="calc-input brand-slider w-full cursor-pointer"
+                />
+                <p id="hint-rate" class="mt-1.5 text-[11px] text-slate-500">
+                  Used to estimate max loan principal.
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+      </form>
+
+      <!-- RIGHT / STICKY SUMMARY & ELIGIBILITY PANEL -->
+      <aside class="lg:col-span-5 lg:sticky lg:top-20 space-y-5">
+        <!-- Primary Eligibility Decision Card -->
+        <div id="eligibility-card" class="rounded-2xl border-2 p-5 shadow-sm transition-colors bg-white border-slate-200">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <span id="lbl-status-eyebrow" class="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                Eligibility Assessment Status
+              </span>
+              <h2 id="eligibility-badge-title" class="text-xl sm:text-2xl font-extrabold mt-1 text-slate-900">
+                Eligible
+              </h2>
+            </div>
+            <span id="eligibility-pill" class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 shrink-0">
+              DBR OK
+            </span>
+          </div>
+          <p id="eligibility-reason" class="mt-2 text-xs sm:text-sm text-slate-600 leading-relaxed">
+            Total debt obligations are within your selected DBR threshold and monthly cash flow remains positive.
+          </p>
+
+          <!-- DBR Progress Bar -->
+          <div class="mt-4 pt-4 border-t border-slate-200/70">
+            <div class="flex items-center justify-between text-xs font-semibold mb-1.5">
+              <span id="lbl-dbr-ratio" class="text-slate-700">Projected Debt Burden Ratio (DBR)</span>
+              <span id="val-dbr-ratio" class="font-bold text-slate-900 tabular-nums">0.0% / 33.3%</span>
+            </div>
+            <div class="w-full h-3 rounded-full bg-slate-200 overflow-hidden">
+              <div id="dbr-progress-bar" class="h-full rounded-full bg-emerald-500 transition-all duration-300" style="width: 0%;"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Financial Breakdown Card -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+            <h3 id="lbl-breakdown-title" class="text-sm sm:text-base font-bold text-slate-900">
+              Monthly Cash Flow &amp; Capacity
+            </h3>
+            <span id="val-client-meta" class="text-xs font-medium text-slate-500 truncate max-w-[180px]"></span>
+          </div>
+
+          <!-- Key Metrics Grid -->
+          <div class="space-y-2.5 text-xs sm:text-sm">
+            <div class="flex items-center justify-between py-1">
+              <span id="lbl-sum-income" class="text-slate-600">Total Monthly Income (Gross + Other)</span>
+              <span id="val-sum-income" class="font-bold text-emerald-700 tabular-nums">0 SAR</span>
+            </div>
+
+            <div class="flex items-center justify-between py-1 bg-slate-50 px-2.5 rounded-lg">
+              <span id="lbl-sum-gosi" class="text-slate-600">Salary After GOSI (قوسي)</span>
+              <span id="val-sum-gosi" class="font-semibold text-slate-800 tabular-nums">0 SAR</span>
+            </div>
+
+            <div class="flex items-center justify-between py-1">
+              <span id="lbl-sum-living" class="text-slate-600">Monthly Living Expenses</span>
+              <span id="val-sum-living" class="font-semibold text-rose-600 tabular-nums">0 SAR</span>
+            </div>
+
+            <div class="flex items-center justify-between py-1">
+              <span id="lbl-sum-nonbank" class="text-slate-600">Non-Bank Obligations</span>
+              <span id="val-sum-nonbank" class="font-semibold text-amber-700 tabular-nums">0 SAR</span>
+            </div>
+
+            <div class="flex items-center justify-between py-1">
+              <span id="lbl-sum-debt" class="text-slate-600">Bank Debt (Existing + Requested)</span>
+              <span id="val-sum-debt" class="font-semibold text-slate-800 tabular-nums">0 SAR</span>
+            </div>
+
+            <div class="flex items-center justify-between pt-2.5 border-t border-slate-200 text-sm sm:text-base">
+              <span id="lbl-net-surplus" class="font-bold text-slate-900">Net Monthly Surplus</span>
+              <span id="val-net-surplus" class="font-extrabold tabular-nums text-emerald-700">0 SAR</span>
+            </div>
+          </div>
+
+          <!-- Estimated Borrowing Capacity Box -->
+          <div class="bg-brand-50/70 border border-brand-200/80 rounded-xl p-4 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span id="lbl-max-installment" class="text-xs font-semibold text-brand-900">
+                Max Additional Monthly Installment
+              </span>
+              <span id="val-max-installment" class="text-sm sm:text-base font-extrabold text-brand-700 tabular-nums">
+                0 SAR/mo
+              </span>
+            </div>
+            <div class="flex items-center justify-between pt-2 border-t border-brand-200/60">
+              <span id="lbl-est-principal" class="text-xs font-semibold text-brand-900">
+                Estimated Max Loan Principal
+              </span>
+              <span id="val-est-principal" class="text-base sm:text-lg font-extrabold text-brand-800 tabular-nums">
+                0 SAR
+              </span>
+            </div>
+          </div>
+
+          <!-- Mobile Copy Summary Button -->
+          <button
+            type="button"
+            id="btn-copy-summary-mobile"
+            class="md:hidden w-full py-2.5 px-4 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white transition cursor-pointer"
+          >
+            <span id="txt-copy-summary-mob">Copy Assessment Summary</span>
+          </button>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <script>
+    /**
+     * Client Income & Loan Eligibility Assessment Application
+     * Supports English (LTR) and Arabic (RTL) toggling, live calculations,
+     * preset scenarios, DBR eligibility evaluation, and loan principal estimation.
+     */
+    (function () {
+      'use strict';
+
+      // Application state
+      const state = {
+        lang: 'en', // 'en' | 'ar'
+        realEstate: false,
+        maxDbr: 33.3,
+        tenureYears: 5,
+        annualRate: 4.5,
+      };
+
+      // Bilingual dictionary for dynamic UI strings
+      const i18n = {
+        en: {
+          title: 'Client Income & Loan Eligibility Assessment',
+          subtitle: 'Income, Non-Bank & Monthly Expenses Analysis • Debt Burden Ratio (DBR)',
+          langLabel: 'العربية',
+          copySummary: 'Copy Summary',
+          copySummaryMob: 'Copy Assessment Summary',
+          presetsLabel: 'Scenarios:',
+          presetPersonal: 'Standard Personal Loan',
+          presetRealEstate: 'Real Estate Financing Scenario',
+          presetReset: 'Reset Form',
+          disclaimer: 'Illustrative rule-of-thumb calculator only — not a formal credit approval or binding bank offer. DBR thresholds vary by lender, credit bureau score, and regulatory tier.',
+          sec1Title: 'General Client Information',
+          sec1Sub: 'معلومات عامة عن العميل',
+          lblSector: 'Employment Sector',
+          lblNationality: 'Nationality',
+          lblRealEstate: 'Is this calculation for real estate financing?',
+          yes: 'Yes (نعم)',
+          no: 'No (لا)',
+          lblEmployerCat: 'Employer Category',
+          lblCompany: 'Company Name',
+          sec2Title: 'Income Calculation',
+          sec2Sub: 'عشان نحسب دخله نحتاج',
+          sumSalaryBtn: 'Auto-Sum Gross from Components',
+          lblGross: 'Gross Salary',
+          lblBasic: 'Basic Salary',
+          lblHousingAllow: 'Housing Allowance',
+          lblTransportAllow: 'Transport Allowance',
+          lblOtherAllow: 'Other Allowances',
+          lblGosi: 'Salary After GOSI Deduction',
+          hintGosi: 'Note: "قوسي" refers to GOSI / Social Insurance deduction (التأمينات الاجتماعية).',
+          lblOtherIncome: 'Other Income Sources to Mention',
+          lblOtherIncomeNotes: 'Additional Income Details (Optional)',
+          sec3Title: 'Non-Bank Obligations / Expenses',
+          sec3Sub: 'مصاريف غير بنكية',
+          lblEmpLoan: 'Employer Financing / Loan',
+          lblFamLoan: 'Loan/Advance from Friends & Relatives',
+          lblOtherNonbank: 'Other Sources/Obligations',
+          sec4Title: 'Monthly Expenses',
+          sec4Sub: 'مصاريفه الشهرية',
+          lblExpFood: 'Food Expenses',
+          lblExpRent: 'Housing Rent',
+          lblExpDomestic: 'Domestic Worker Wages',
+          lblExpEducation: 'Education',
+          lblExpHealth: 'Healthcare',
+          lblExpTransport: 'Transportation Expenses',
+          lblExpTelecom: 'Telecom / Communications',
+          lblExpInsurance: 'Individual, Home & Car Insurance',
+          lblExpOther: 'Other Expenses',
+          lblExpFuture: 'Future Expenses',
+          lblExpAbroad: 'Family Expenses Abroad',
+          sec5Title: 'Bank Obligations & Loan Parameters',
+          sec5Sub: 'الالتزامات البنكية الشهرية الحالية ومعايير التمويل',
+          lblExistingDebt: 'Existing Monthly Bank/Debt Obligations',
+          lblReqInstallment: 'Requested Monthly Loan Installment',
+          lblMaxDbr: 'Max DBR Threshold',
+          lblTenure: 'Loan Tenure (Years)',
+          hintTenure: 'Up to 5 yrs personal / up to 25 yrs real estate.',
+          lblRate: 'Annual Profit / APR (%)',
+          hintRate: 'Used to estimate max loan principal.',
+          statusEyebrow: 'Eligibility Assessment Status',
+          dbrRatioLbl: 'Projected Debt Burden Ratio (DBR)',
+          breakdownTitle: 'Monthly Cash Flow & Capacity',
+          sumIncome: 'Total Monthly Income (Gross + Other)',
+          sumGosi: 'Salary After GOSI (قوسي)',
+          sumLiving: 'Monthly Living Expenses',
+          sumNonbank: 'Non-Bank Obligations',
+          sumDebt: 'Bank Debt (Existing + Requested)',
+          netSurplus: 'Net Monthly Surplus',
+          maxInstallment: 'Max Additional Monthly Installment',
+          estPrincipal: 'Estimated Max Loan Principal',
+          currency: 'SAR',
+          perMonth: '/mo',
+          yearsUnit: 'yrs',
+          eligEligible: 'Eligible',
+          eligBorderline: 'Borderline / Tight Surplus',
+          eligExceeds: 'Exceeds Threshold',
+          pillOk: 'Within Limit',
+          pillWarn: 'Caution',
+          pillHigh: 'Over Limit',
+          reasonEligible: 'Projected DBR is within your target limit and monthly cash flow has a healthy surplus.',
+          reasonBorderline: 'DBR is within threshold, but monthly cash flow after living & non-bank expenses is tight or negative.',
+          reasonExceeds: 'Projected DBR exceeds the selected maximum threshold or monthly cash flow is insufficient.',
+          toastSummed: 'Gross salary updated from basic + allowances.',
+          toastCopied: 'Assessment summary copied to clipboard.',
+          toastReset: 'Form reset to clean default values.',
+          toastPresetPersonal: 'Loaded Standard Personal Loan scenario.',
+          toastPresetRE: 'Loaded Real Estate Financing scenario.',
+          reTagYes: 'Real Estate',
+          reTagNo: 'Personal / General',
+        },
+        ar: {
+          title: 'نموذج تقييم دخل العميل وأهلية التمويل',
+          subtitle: 'تحليل الدخل والالتزامات غير البنكية والمصاريف الشهرية • نسبة الاستقطاع (DBR)',
+          langLabel: 'English',
+          copySummary: 'نسخ الملخص',
+          copySummaryMob: 'نسخ ملخص التقييم',
+          presetsLabel: 'سيناريوهات جاهزة:',
+          presetPersonal: 'تمويل شخصي قياسي',
+          presetRealEstate: 'سيناريو تمويل عقاري',
+          presetReset: 'إعادة ضبط النموذج',
+          disclaimer: 'حاسبة استرشادية تقريبية فقط وليست موافقة ائتمانية رسمية أو عرضاً بنكياً ملزماً. تختلف حدود نسبة الاستقطاع حسب الجهة التمويلية والتقييم الائتماني.',
+          sec1Title: 'معلومات عامة عن العميل',
+          sec1Sub: 'General Client Information',
+          lblSector: 'قطاع العمل',
+          lblNationality: 'الجنسية',
+          lblRealEstate: 'هل الحسبة لتمويل عقاري؟',
+          yes: 'نعم (Yes)',
+          no: 'لا (No)',
+          lblEmployerCat: 'فئة جهة العمل',
+          lblCompany: 'اسم الشركة',
+          sec2Title: 'عشان نحسب دخله نحتاج',
+          sec2Sub: 'Income Calculation',
+          sumSalaryBtn: 'جمع إجمالي الراتب من البنود',
+          lblGross: 'اجمالي الراتب',
+          lblBasic: 'الراتب الأساسي',
+          lblHousingAllow: 'بدل السكن',
+          lblTransportAllow: 'بدل النقل',
+          lblOtherAllow: 'بدلات اخرى',
+          lblGosi: 'الراتب بعد استقطاع قوسي',
+          hintGosi: 'ملاحظة: "قوسي" يشير إلى استقطاع التأمينات الاجتماعية (GOSI).',
+          lblOtherIncome: 'مصادر دخل اخرى يجب ذكرها',
+          lblOtherIncomeNotes: 'تفاصيل مصادر الدخل الأخرى (اختياري)',
+          sec3Title: 'مصاريف غير بنكية',
+          sec3Sub: 'Non-Bank Obligations / Expenses',
+          lblEmpLoan: 'تمويل من جهة العمل',
+          lblFamLoan: 'سلفة من الأصدقاء و الاقارب',
+          lblOtherNonbank: 'مصادر اخرى',
+          sec4Title: 'مصاريفه الشهرية',
+          sec4Sub: 'Monthly Expenses',
+          lblExpFood: 'مصاريف الأغذية',
+          lblExpRent: 'ايجار السكن',
+          lblExpDomestic: 'اجور العمالة المنزلية',
+          lblExpEducation: 'التعليم',
+          lblExpHealth: 'الرعاية الصحية',
+          lblExpTransport: 'مصاريف النقل',
+          lblExpTelecom: 'مصاريف الاتصالات',
+          lblExpInsurance: 'التأمين للفرد، البيت و السيارة',
+          lblExpOther: 'مصاريف اخرى',
+          lblExpFuture: 'مصاريف مستقبلية',
+          lblExpAbroad: 'مصاريف العائلة في حال كانوا فالخارج',
+          sec5Title: 'الالتزامات البنكية ومعايير التمويل',
+          sec5Sub: 'Existing Monthly Bank Obligations & Loan Parameters',
+          lblExistingDebt: 'الالتزامات البنكية الشهرية الحالية',
+          lblReqInstallment: 'القسط الشهري المطلوب للتمويل',
+          lblMaxDbr: 'الحد الأقصى لنسبة الاستقطاع (DBR)',
+          lblTenure: 'مدة التمويل (بالسنوات)',
+          hintTenure: 'حتى 5 سنوات للتمويل الشخصي / حتى 25 سنة للعقاري.',
+          lblRate: 'نسبة الربح / الفائدة السنوية (%)',
+          hintRate: 'تُستخدم لتقدير الحد الأقصى لمبلغ التمويل.',
+          statusEyebrow: 'حالة تقييم الأهلية',
+          dbrRatioLbl: 'نسبة الاستقطاع المتوقعة (DBR)',
+          breakdownTitle: 'التدفق النقدي الشهري والقدرة التمويلية',
+          sumIncome: 'إجمالي الدخل الشهري (الراتب + دخل آخر)',
+          sumGosi: 'الراتب بعد استقطاع قوسي',
+          sumLiving: 'المصاريف الشهرية المعيشية',
+          sumNonbank: 'المصاريف والالتزامات غير البنكية',
+          sumDebt: 'الالتزامات البنكية (الحالية + المطلوبة)',
+          netSurplus: 'صافي الفائض الشهري',
+          maxInstallment: 'أقصى قسط شهري إضافي متاح',
+          estPrincipal: 'أقصى مبلغ تمويل تقديري',
+          currency: 'ر.س',
+          perMonth: '/شهر',
+          yearsUnit: 'سنة',
+          eligEligible: 'مؤهل للتمويل',
+          eligBorderline: 'حدي / فائض محدود',
+          eligExceeds: 'يتجاوز الحد المسموح',
+          pillOk: 'ضمن الحد',
+          pillWarn: 'تنبيه',
+          pillHigh: 'تجاوز الحد',
+          reasonEligible: 'نسبة الاستقطاع المتوقعة ضمن الحد المحدد ويوجد فائض شهري جيد لتغطية المصاريف.',
+          reasonBorderline: 'نسبة الاستقطاع ضمن الحد ولكن الفائض الشهري بعد المصاريف والالتزامات غير البنكية محدود أو سالب.',
+          reasonExceeds: 'نسبة الاستقطاع المتوقعة تتجاوز الحد الأقصى المسموح أو التدفق النقدي غير كافٍ.',
+          toastSummed: 'تم تحديث إجمالي الراتب من الراتب الأساسي والبدلات.',
+          toastCopied: 'تم نسخ ملخص التقييم إلى الحافظة.',
+          toastReset: 'تمت إعادة ضبط النموذج إلى القيم الافتراضية.',
+          toastPresetPersonal: 'تم تحميل سيناريو التمويل الشخصي القياسي.',
+          toastPresetRE: 'تم تحميل سيناريو التمويل العقاري.',
+          reTagYes: 'تمويل عقاري',
+          reTagNo: 'تمويل عام / شخصي',
+        }
+      };
+
+      // Preset datasets
+      const presets = {
+        personal: {
+          employmentSector: 'government',
+          nationality: 'saudi',
+          realEstate: false,
+          employerCategory: 'cat_a',
+          companyName: 'Ministry of Education',
+          grossSalary: 16500,
+          basicSalary: 11000,
+          housingAllowance: 2750,
+          transportAllowance: 1200,
+          otherAllowances: 1550,
+          salaryAfterGosi: 15510,
+          otherIncome: 0,
+          otherIncomeNotes: '',
+          employerLoan: 0,
+          familyLoan: 0,
+          otherNonbank: 0,
+          expFood: 2200,
+          expRent: 0,
+          expDomestic: 1500,
+          expEducation: 1200,
+          expHealth: 400,
+          expTransport: 900,
+          expTelecom: 450,
+          expInsurance: 350,
+          expOther: 800,
+          expFuture: 500,
+          expAbroad: 0,
+          existingBankDebt: 1800,
+          requestedInstallment: 3200,
+          maxDbr: 33.3,
+          tenureYears: 5,
+          annualRate: 4.5,
+        },
+        realEstate: {
+          employmentSector: 'semi_gov',
+          nationality: 'saudi',
+          realEstate: true,
+          employerCategory: 'cat_a',
+          companyName: 'Saudi Telecom / PIF Entity',
+          grossSalary: 26000,
+          basicSalary: 17500,
+          housingAllowance: 4500,
+          transportAllowance: 1500,
+          otherAllowances: 2500,
+          salaryAfterGosi: 24425,
+          otherIncome: 2500,
+          otherIncomeNotes: 'Monthly apartment rental income',
+          employerLoan: 0,
+          familyLoan: 0,
+          otherNonbank: 500,
+          expFood: 3200,
+          expRent: 0,
+          expDomestic: 1600,
+          expEducation: 2400,
+          expHealth: 600,
+          expTransport: 1300,
+          expTelecom: 600,
+          expInsurance: 550,
+          expOther: 1200,
+          expFuture: 1000,
+          expAbroad: 0,
+          existingBankDebt: 2200,
+          requestedInstallment: 8500,
+          maxDbr: 55,
+          tenureYears: 20,
+          annualRate: 4.75,
+        },
+        reset: {
+          employmentSector: 'government',
+          nationality: 'saudi',
+          realEstate: false,
+          employerCategory: 'cat_a',
+          companyName: '',
+          grossSalary: 0,
+          basicSalary: 0,
+          housingAllowance: 0,
+          transportAllowance: 0,
+          otherAllowances: 0,
+          salaryAfterGosi: 0,
+          otherIncome: 0,
+          otherIncomeNotes: '',
+          employerLoan: 0,
+          familyLoan: 0,
+          otherNonbank: 0,
+          expFood: 0,
+          expRent: 0,
+          expDomestic: 0,
+          expEducation: 0,
+          expHealth: 0,
+          expTransport: 0,
+          expTelecom: 0,
+          expInsurance: 0,
+          expOther: 0,
+          expFuture: 0,
+          expAbroad: 0,
+          existingBankDebt: 0,
+          requestedInstallment: 0,
+          maxDbr: 33.3,
+          tenureYears: 5,
+          annualRate: 4.5,
+        }
+      };
+
+      // Helper to read safe non-negative float from input element
+      function getNum(id) {
+        const el = document.getElementById(id);
+        if (!el) return 0;
+        const val = parseFloat(el.value);
+        return Number.isFinite(val) && val >= 0 ? val : 0;
+      }
+
+      // Format currency cleanly
+      function formatMoney(amount) {
+        const t = i18n[state.lang];
+        const formatted = Math.round(amount).toLocaleString(state.lang === 'ar' ? 'ar-SA' : 'en-US');
+        return `${formatted} ${t.currency}`;
+      }
+
+      // Show non-blocking toast notification
+      let toastTimer = null;
+      function showToast(message) {
+        const banner = document.getElementById('toast-banner');
+        const textEl = document.getElementById('toast-text');
+        if (!banner || !textEl) return;
+        textEl.textContent = message;
+        banner.classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          banner.classList.add('hidden');
+        }, 2800);
+      }
+
+      // Update select dropdown options when language changes
+      function updateSelectOptionsLanguage() {
+        document.querySelectorAll('select option[data-en][data-ar]').forEach((opt) => {
+          opt.textContent = state.lang === 'ar' ? opt.dataset.ar : opt.dataset.en;
+        });
+      }
+
+      // Update Real Estate Yes/No button active styles
+      function updateRealEstateButtons() {
+        const btnYes = document.getElementById('btn-re-yes');
+        const btnNo = document.getElementById('btn-re-no');
+        const activeClasses = ['bg-brand-600', 'text-white', 'border-brand-600', 'shadow-xs'];
+        const inactiveClasses = ['bg-white', 'text-slate-700', 'border-slate-300', 'hover:bg-slate-50'];
+
+        if (state.realEstate) {
+          btnYes.classList.remove(...inactiveClasses);
+          btnYes.classList.add(...activeClasses);
+          btnNo.classList.remove(...activeClasses);
+          btnNo.classList.add(...inactiveClasses);
+        } else {
+          btnNo.classList.remove(...inactiveClasses);
+          btnNo.classList.add(...activeClasses);
+          btnYes.classList.remove(...activeClasses);
+          btnYes.classList.add(...inactiveClasses);
+        }
+      }
+
+      // Apply full language & RTL/LTR layout
+      function applyLanguage() {
+        const isAr = state.lang === 'ar';
+        document.documentElement.lang = isAr ? 'ar' : 'en';
+        document.documentElement.dir = isAr ? 'rtl' : 'ltr';
+        document.body.dir = isAr ? 'rtl' : 'ltr';
+
+        const t = i18n[state.lang];
+        const setText = (id, val) => {
+          const el = document.getElementById(id);
+          if (el) el.textContent = val;
+        };
+
+        setText('app-title', t.title);
+        setText('app-subtitle', t.subtitle);
+        setText('txt-lang-label', t.langLabel);
+        setText('txt-copy-summary', t.copySummary);
+        setText('txt-copy-summary-mob', t.copySummaryMob);
+        setText('txt-presets-label', t.presetsLabel);
+        setText('preset-personal', t.presetPersonal);
+        setText('preset-realestate', t.presetRealEstate);
+        setText('preset-reset', t.presetReset);
+        setText('txt-disclaimer', t.disclaimer);
+
+        setText('sec1-title', t.sec1Title);
+        setText('sec1-sub', t.sec1Sub);
+        setText('lbl-sector', t.lblSector);
+        setText('lbl-nationality', t.lblNationality);
+        setText('lbl-realestate', t.lblRealEstate);
+        setText('txt-yes', t.yes);
+        setText('txt-no', t.no);
+        setText('lbl-employer-cat', t.lblEmployerCat);
+        setText('lbl-company', t.lblCompany);
+
+        setText('sec2-title', t.sec2Title);
+        setText('sec2-sub', t.sec2Sub);
+        setText('txt-sum-salary', t.sumSalaryBtn);
+        setText('lbl-gross', t.lblGross);
+        setText('lbl-basic', t.lblBasic);
+        setText('lbl-housing-allow', t.lblHousingAllow);
+        setText('lbl-transport-allow', t.lblTransportAllow);
+        setText('lbl-other-allow', t.lblOtherAllow);
+        setText('lbl-gosi', t.lblGosi);
+        setText('hint-gosi', t.hintGosi);
+        setText('lbl-other-income', t.lblOtherIncome);
+        setText('lbl-other-income-notes', t.lblOtherIncomeNotes);
+
+        setText('sec3-title', t.sec3Title);
+        setText('sec3-sub', t.sec3Sub);
+        setText('lbl-emp-loan', t.lblEmpLoan);
+        setText('lbl-fam-loan', t.lblFamLoan);
+        setText('lbl-other-nonbank', t.lblOtherNonbank);
+
+        setText('sec4-title', t.sec4Title);
+        setText('sec4-sub', t.sec4Sub);
+        setText('lbl-exp-food', t.lblExpFood);
+        setText('lbl-exp-rent', t.lblExpRent);
+        setText('lbl-exp-domestic', t.lblExpDomestic);
+        setText('lbl-exp-education', t.lblExpEducation);
+        setText('lbl-exp-health', t.lblExpHealth);
+        setText('lbl-exp-transport', t.lblExpTransport);
+        setText('lbl-exp-telecom', t.lblExpTelecom);
+        setText('lbl-exp-insurance', t.lblExpInsurance);
+        setText('lbl-exp-other', t.lblExpOther);
+        setText('lbl-exp-future', t.lblExpFuture);
+        setText('lbl-exp-abroad', t.lblExpAbroad);
+
+        setText('sec5-title', t.sec5Title);
+        setText('sec5-sub', t.sec5Sub);
+        setText('lbl-existing-debt', t.lblExistingDebt);
+        setText('lbl-req-installment', t.lblReqInstallment);
+        setText('lbl-max-dbr', t.lblMaxDbr);
+        setText('lbl-tenure', t.lblTenure);
+        setText('hint-tenure', t.hintTenure);
+        setText('lbl-rate', t.lblRate);
+        setText('hint-rate', t.hintRate);
+
+        setText('lbl-status-eyebrow', t.statusEyebrow);
+        setText('lbl-dbr-ratio', t.dbrRatioLbl);
+        setText('lbl-breakdown-title', t.breakdownTitle);
+        setText('lbl-sum-income', t.sumIncome);
+        setText('lbl-sum-gosi', t.sumGosi);
+        setText('lbl-sum-living', t.sumLiving);
+        setText('lbl-sum-nonbank', t.sumNonbank);
+        setText('lbl-sum-debt', t.sumDebt);
+        setText('lbl-net-surplus', t.netSurplus);
+        setText('lbl-max-installment', t.maxInstallment);
+        setText('lbl-est-principal', t.estPrincipal);
+
+        document.querySelectorAll('.curr-badge').forEach((badge) => {
+          badge.textContent = t.currency;
+        });
+
+        updateSelectOptionsLanguage();
+        recalculate();
+      }
+
+      // Apply preset data to form
+      function applyPreset(presetKey, toastKey) {
+        const data = presets[presetKey];
+        if (!data) return;
+
+        document.getElementById('employment-sector').value = data.employmentSector;
+        document.getElementById('nationality').value = data.nationality;
+        state.realEstate = Boolean(data.realEstate);
+        document.getElementById('employer-category').value = data.employerCategory;
+        document.getElementById('company-name').value = data.companyName;
+
+        document.getElementById('gross-salary').value = data.grossSalary;
+        document.getElementById('basic-salary').value = data.basicSalary;
+        document.getElementById('housing-allowance').value = data.housingAllowance;
+        document.getElementById('transport-allowance').value = data.transportAllowance;
+        document.getElementById('other-allowances').value = data.otherAllowances;
+        document.getElementById('salary-after-gosi').value = data.salaryAfterGosi;
+        document.getElementById('other-income').value = data.otherIncome;
+        document.getElementById('other-income-notes').value = data.otherIncomeNotes;
+
+        document.getElementById('employer-loan').value = data.employerLoan;
+        document.getElementById('family-loan').value = data.familyLoan;
+        document.getElementById('other-nonbank').value = data.otherNonbank;
+
+        document.getElementById('exp-food').value = data.expFood;
+        document.getElementById('exp-rent').value = data.expRent;
+        document.getElementById('exp-domestic').value = data.expDomestic;
+        document.getElementById('exp-education').value = data.expEducation;
+        document.getElementById('exp-health').value = data.expHealth;
+        document.getElementById('exp-transport').value = data.expTransport;
+        document.getElementById('exp-telecom').value = data.expTelecom;
+        document.getElementById('exp-insurance').value = data.expInsurance;
+        document.getElementById('exp-other').value = data.expOther;
+        document.getElementById('exp-future').value = data.expFuture;
+        document.getElementById('exp-abroad').value = data.expAbroad;
+
+        document.getElementById('existing-bank-debt').value = data.existingBankDebt;
+        document.getElementById('requested-installment').value = data.requestedInstallment;
+
+        state.maxDbr = data.maxDbr;
+        state.tenureYears = data.tenureYears;
+        state.annualRate = data.annualRate;
+
+        document.getElementById('max-dbr-slider').value = state.maxDbr;
+        document.getElementById('tenure-slider').value = state.tenureYears;
+        document.getElementById('rate-slider').value = state.annualRate;
+
+        updateRealEstateButtons();
+        recalculate();
+
+        if (toastKey && i18n[state.lang][toastKey]) {
+          showToast(i18n[state.lang][toastKey]);
+        }
+      }
+
+      // Calculate loan principal using standard amortization formula:
+      // P = PMT * [1 - (1 + r)^-n] / r
+      function estimatePrincipalFromInstallment(monthlyPayment, annualRatePct, years) {
+        if (monthlyPayment <= 0 || years <= 0) return 0;
+        const months = years * 12;
+        const monthlyRate = (annualRatePct / 100) / 12;
+        if (monthlyRate <= 0) {
+          return monthlyPayment * months;
+        }
+        const factor = (1 - Math.pow(1 + monthlyRate, -months)) / monthlyRate;
+        return monthlyPayment * factor;
+      }
+
+      // Main live calculation routine
+      let latestSummary = null;
+      function recalculate() {
+        try {
+          const t = i18n[state.lang];
+
+          state.maxDbr = parseFloat(document.getElementById('max-dbr-slider').value) || 33.3;
+          state.tenureYears = parseInt(document.getElementById('tenure-slider').value, 10) || 5;
+          state.annualRate = parseFloat(document.getElementById('rate-slider').value) || 4.5;
+
+          document.getElementById('val-max-dbr').textContent = `${state.maxDbr.toFixed(1)}%`;
+          document.getElementById('val-tenure').textContent = `${state.tenureYears} ${t.yearsUnit}`;
+          document.getElementById('val-rate').textContent = `${state.annualRate.toFixed(2)}%`;
+
+          // 1. Income calculation
+          const grossSalary = getNum('gross-salary');
+          const salaryAfterGosi = getNum('salary-after-gosi');
+          const otherIncome = getNum('other-income');
+          const totalMonthlyIncome = grossSalary + otherIncome;
+
+          // 2. Non-bank obligations
+          const nonBankTotal =
+            getNum('employer-loan') +
+            getNum('family-loan') +
+            getNum('other-nonbank');
+
+          // 3. Monthly living expenses
+          const livingExpensesTotal =
+            getNum('exp-food') +
+            getNum('exp-rent') +
+            getNum('exp-domestic') +
+            getNum('exp-education') +
+            getNum('exp-health') +
+            getNum('exp-transport') +
+            getNum('exp-telecom') +
+            getNum('exp-insurance') +
+            getNum('exp-other') +
+            getNum('exp-future') +
+            getNum('exp-abroad');
+
+          // 4. Existing & requested bank debt
+          const existingBankDebt = getNum('existing-bank-debt');
+          const requestedInstallment = getNum('requested-installment');
+          const totalBankDebt = existingBankDebt + requestedInstallment;
+
+          // Net monthly surplus (Income minus living expenses, non-bank obligations, and bank debt)
+          const netSurplus = totalMonthlyIncome - livingExpensesTotal - nonBankTotal - totalBankDebt;
+
+          // DBR calculation based on total monthly income (and bank debt + non-bank commitments)
+          const totalCommitmentsForDbr = totalBankDebt + nonBankTotal;
+          const projectedDbr = totalMonthlyIncome > 0
+            ? (totalCommitmentsForDbr / totalMonthlyIncome) * 100
+            : (totalCommitmentsForDbr > 0 ? 100 : 0);
+
+          // Max allowed installment under selected DBR threshold (accounting for existing bank debt & non-bank obligations)
+          const maxAllowedTotalDebt = (totalMonthlyIncome * state.maxDbr) / 100;
+          const maxAdditionalInstallment = Math.max(0, maxAllowedTotalDebt - totalCommitmentsForDbr);
+          const estimatedPrincipal = estimatePrincipalFromInstallment(
+            maxAdditionalInstallment,
+            state.annualRate,
+            state.tenureYears
+          );
+
+          // Update breakdown display
+          document.getElementById('val-sum-income').textContent = formatMoney(totalMonthlyIncome);
+          document.getElementById('val-sum-gosi').textContent = formatMoney(salaryAfterGosi);
+          document.getElementById('val-sum-living').textContent = formatMoney(livingExpensesTotal);
+          document.getElementById('val-sum-nonbank').textContent = formatMoney(nonBankTotal);
+          document.getElementById('val-sum-debt').textContent = formatMoney(totalBankDebt);
+
+          const surplusEl = document.getElementById('val-net-surplus');
+          surplusEl.textContent = formatMoney(netSurplus);
+          surplusEl.className = `font-extrabold tabular-nums ${netSurplus >= 0 ? 'text-emerald-700' : 'text-rose-600'}`;
+
+          document.getElementById('val-max-installment').textContent =
+            `${Math.round(maxAdditionalInstallment).toLocaleString(state.lang === 'ar' ? 'ar-SA' : 'en-US')} ${t.currency}${t.perMonth}`;
+          document.getElementById('val-est-principal').textContent = formatMoney(estimatedPrincipal);
+
+          // Client meta tag
+          const companyVal = document.getElementById('company-name').value.trim();
+          const reLabel = state.realEstate ? t.reTagYes : t.reTagNo;
+          document.getElementById('val-client-meta').textContent = companyVal
+            ? `${companyVal} • ${reLabel}`
+            : reLabel;
+
+          // Update DBR progress bar & eligibility status
+          document.getElementById('val-dbr-ratio').textContent =
+            `${projectedDbr.toFixed(1)}% / ${state.maxDbr.toFixed(1)}%`;
+
+          const barWidth = Math.min(100, Math.max(0, projectedDbr));
+          const progressBar = document.getElementById('dbr-progress-bar');
+          progressBar.style.width = `${barWidth}%`;
+
+          const card = document.getElementById('eligibility-card');
+          const badgeTitle = document.getElementById('eligibility-badge-title');
+          const pill = document.getElementById('eligibility-pill');
+          const reasonEl = document.getElementById('eligibility-reason');
+
+          let statusKey = 'eligible';
+          if (totalMonthlyIncome <= 0 || projectedDbr > state.maxDbr) {
+            statusKey = 'exceeds';
+          } else if (netSurplus < 0 || projectedDbr > state.maxDbr * 0.88) {
+            statusKey = 'borderline';
+          }
+
+          if (statusKey === 'eligible') {
+            card.className = 'rounded-2xl border-2 p-5 shadow-sm transition-colors bg-emerald-50/40 border-emerald-300';
+            badgeTitle.textContent = t.eligEligible;
+            badgeTitle.className = 'text-xl sm:text-2xl font-extrabold mt-1 text-emerald-900';
+            pill.textContent = t.pillOk;
+            pill.className = 'px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 shrink-0';
+            reasonEl.textContent = t.reasonEligible;
+            progressBar.className = 'h-full rounded-full bg-emerald-500 transition-all duration-300';
+          } else if (statusKey === 'borderline') {
+            card.className = 'rounded-2xl border-2 p-5 shadow-sm transition-colors bg-amber-50/50 border-amber-300';
+            badgeTitle.textContent = t.eligBorderline;
+            badgeTitle.className = 'text-xl sm:text-2xl font-extrabold mt-1 text-amber-900';
+            pill.textContent = t.pillWarn;
+            pill.className = 'px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 shrink-0';
+            reasonEl.textContent = t.reasonBorderline;
+            progressBar.className = 'h-full rounded-full bg-amber-500 transition-all duration-300';
+          } else {
+            card.className = 'rounded-2xl border-2 p-5 shadow-sm transition-colors bg-rose-50/50 border-rose-300';
+            badgeTitle.textContent = t.eligExceeds;
+            badgeTitle.className = 'text-xl sm:text-2xl font-extrabold mt-1 text-rose-900';
+            pill.textContent = t.pillHigh;
+            pill.className = 'px-3 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800 shrink-0';
+            reasonEl.textContent = t.reasonExceeds;
+            progressBar.className = 'h-full rounded-full bg-rose-500 transition-all duration-300';
+          }
+
+          latestSummary = [
+            `${t.title}`,
+            `${t.sec1Title}: ${companyVal || '-'} | ${reLabel}`,
+            `${t.sumIncome}: ${formatMoney(totalMonthlyIncome)}`,
+            `${t.sumGosi}: ${formatMoney(salaryAfterGosi)}`,
+            `${t.sumLiving}: ${formatMoney(livingExpensesTotal)}`,
+            `${t.sumNonbank}: ${formatMoney(nonBankTotal)}`,
+            `${t.sumDebt}: ${formatMoney(totalBankDebt)}`,
+            `${t.netSurplus}: ${formatMoney(netSurplus)}`,
+            `${t.dbrRatioLbl}: ${projectedDbr.toFixed(1)}% / ${state.maxDbr.toFixed(1)}%`,
+            `${t.statusEyebrow}: ${badgeTitle.textContent}`,
+            `${t.estPrincipal}: ${formatMoney(estimatedPrincipal)}`
+          ].join('\n');
+        } catch (err) {
+          console.error('Calculation error:', err);
+        }
+      }
+
+      // Copy summary to clipboard safely
+      function copySummaryToClipboard() {
+        if (!latestSummary) return;
+        try {
+          const tempTextarea = document.createElement('textarea');
+          tempTextarea.value = latestSummary;
+          tempTextarea.setAttribute('readonly', '');
+          tempTextarea.style.position = 'absolute';
+          tempTextarea.style.left = '-9999px';
+          document.body.appendChild(tempTextarea);
+          tempTextarea.select();
+          document.execCommand('copy');
+          document.body.removeChild(tempTextarea);
+          showToast(i18n[state.lang].toastCopied);
+        } catch (err) {
+          console.error('Copy failed:', err);
+        }
+      }
+
+      // Attach event listeners
+      function bindEvents() {
+        document.getElementById('btn-lang-toggle').addEventListener('click', () => {
+          state.lang = state.lang === 'en' ? 'ar' : 'en';
+          applyLanguage();
+        });
+
+        document.getElementById('btn-re-yes').addEventListener('click', () => {
+          state.realEstate = true;
+          updateRealEstateButtons();
+          recalculate();
+        });
+
+        document.getElementById('btn-re-no').addEventListener('click', () => {
+          state.realEstate = false;
+          updateRealEstateButtons();
+          recalculate();
+        });
+
+        document.getElementById('btn-sum-salary').addEventListener('click', () => {
+          const summed =
+            getNum('basic-salary') +
+            getNum('housing-allowance') +
+            getNum('transport-allowance') +
+            getNum('other-allowances');
+          document.getElementById('gross-salary').value = summed;
+          recalculate();
+          showToast(i18n[state.lang].toastSummed);
+        });
+
+        document.querySelectorAll('.calc-input').forEach((input) => {
+          input.addEventListener('input', recalculate);
+          input.addEventListener('change', recalculate);
+        });
+
+        document.getElementById('company-name').addEventListener('input', recalculate);
+
+        document.querySelectorAll('.dbr-preset').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const val = parseFloat(btn.dataset.dbr);
+            if (!Number.isNaN(val)) {
+              document.getElementById('max-dbr-slider').value = val;
+              recalculate();
+            }
+          });
+        });
+
+        document.getElementById('preset-personal').addEventListener('click', () => {
+          applyPreset('personal', 'toastPresetPersonal');
+        });
+
+        document.getElementById('preset-realestate').addEventListener('click', () => {
+          applyPreset('realEstate', 'toastPresetRE');
+        });
+
+        document.getElementById('preset-reset').addEventListener('click', () => {
+          applyPreset('reset', 'toastReset');
+        });
+
+        document.getElementById('btn-copy-summary').addEventListener('click', copySummaryToClipboard);
+        document.getElementById('btn-copy-summary-mobile').addEventListener('click', copySummaryToClipboard);
+      }
+
+      // Initialize app on DOM ready
+      document.addEventListener('DOMContentLoaded', () => {
+        bindEvents();
+        applyPreset('personal', null);
+        applyLanguage();
+      });
+    })();
+  </script>
+</body>
+</html>

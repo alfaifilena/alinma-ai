@@ -17,6 +17,7 @@ import { Heading } from "./shell";
 import { compareProducts, assessProduct } from "@/lib/banking/scenarios";
 import { categories, products, type Product } from "@/lib/banking/catalog";
 import { expenseFields, money, type FinancialProfile } from "@/lib/banking/engine";
+import { referencePresets } from "@/lib/banking/reference-presets";
 export function FinancingHome() {
   return (
     <>
@@ -137,9 +138,7 @@ export function Assessment({ product }: { product?: Product }) {
   const selected = products.find((p) => p.id === choice);
   if (!selected) throw new Error("كتالوج التمويل غير متاح");
   const auto = selected.category === "auto";
-  const two = selected.calculator === "two-payment";
   const refinance = selected.id === "auto-4";
-  const ev5050 = selected.id === "auto-6";
   const result = assessProduct(p, selected);
   const update = (key: keyof FinancialProfile, value: unknown) => {
     setP((prev) => ({ ...prev, [key]: value }));
@@ -153,8 +152,8 @@ export function Assessment({ product }: { product?: Product }) {
         type="number"
         min="0"
         step="any"
-        value={typeof p[key] === "number" ? p[key] : 0}
-        onChange={(e) => update(key, Number(e.target.value))}
+        value={typeof p[key] === "number" && Number.isFinite(p[key]) ? p[key] : ""}
+        onChange={(e) => update(key, e.target.value === "" ? NaN : Number(e.target.value))}
       />
     </label>
   );
@@ -183,6 +182,26 @@ export function Assessment({ product }: { product?: Product }) {
   );
   return (
     <>
+      <div className="mb-5 flex flex-wrap gap-3">
+        <Button
+          variant="outline"
+          onClick={() => {
+            setP(structuredClone(referencePresets.personal));
+            setSaved(false);
+          }}
+        >
+          سيناريو المرجع الشخصي
+        </Button>
+        <Button
+          variant="outline"
+          onClick={() => {
+            setP(structuredClone(referencePresets.realEstate));
+            setSaved(false);
+          }}
+        >
+          سيناريو المرجع العقاري
+        </Button>
+      </div>
       <div className="grid gap-8 xl:grid-cols-[1.4fr_1fr]">
         <div>
           <section className="form-section">
@@ -235,7 +254,8 @@ export function Assessment({ product }: { product?: Product }) {
               الدخل الإضافي موثق في السيناريو التجريبي
             </label>
             <p className="mt-3 text-[11px] text-muted-foreground">
-              لا نفترض نسبة استقطاع التأمينات، ولا نحتسب الدخل الإضافي غير الموثق.
+              وفق المرجع: الدخل المستخدم = إجمالي الراتب + الدخل الآخر. الراتب بعد التأمينات مدخل
+              مستقل للعرض، ولا يغير قاعدة الدخل.
             </p>
           </section>
           <section className="form-section">
@@ -256,9 +276,12 @@ export function Assessment({ product }: { product?: Product }) {
                     type="number"
                     min="0"
                     className="field"
-                    value={p.expenses[key] ?? 0}
+                    value={Number.isFinite(p.expenses[key]) ? p.expenses[key] : ""}
                     onChange={(e) =>
-                      update("expenses", { ...p.expenses, [key]: Number(e.target.value) })
+                      update("expenses", {
+                        ...p.expenses,
+                        [key]: e.target.value === "" ? NaN : Number(e.target.value),
+                      })
                     }
                   />
                 </label>
@@ -271,6 +294,7 @@ export function Assessment({ product }: { product?: Product }) {
             <div className="form-grid">
               {num("bank", "أقساط التمويل الحالية")}
               {num("otherBank", "التزامات بنكية موثقة أخرى")}
+              {num("requestedInstallment", "القسط الشهري المطلوب")}
             </div>
           </section>
           <section className="form-section">
@@ -332,44 +356,11 @@ export function Assessment({ product }: { product?: Product }) {
               {num("months", "مدة التمويل بالأشهر")}
               {num("rate", "معدل ربح اسمي افتراضي % (ليس APR)")}
               {num("threshold", "حد الاستقطاع الافتراضي %")}
-              {((auto && !two && !refinance) || selected.category === "estate") &&
-                num("down", "الدفعة المقدمة")}
-              {auto && !two && !refinance && num("balloon", "دفعة التملك الأخيرة %")}
-              {two && !ev5050 && (
-                <label>
-                  <span className="field-label">نظام الدفعتين</span>
-                  <select
-                    className="field"
-                    value={p.balloon || 50}
-                    onChange={(e) => {
-                      const final = Number(e.target.value);
-                      setP((prev) => ({
-                        ...prev,
-                        balloon: final,
-                        down: (prev.amount * (100 - final)) / 100,
-                      }));
-                    }}
-                  >
-                    <option value="50">50 / 50</option>
-                    <option value="60">40 / 60</option>
-                    <option value="70">30 / 70</option>
-                  </select>
-                </label>
-              )}
             </div>
             <p className="mt-4 text-[11px] leading-6 text-muted-foreground">
               الحسبة توضيحية وليست عرضًا من المصرف. معدل الربح الاسمي ليس معدل النسبة السنوية.
               التأمين والرسوم الإدارية غير متضمنة وتحتاج تسعيرًا رسميًا.
             </p>
-            {two && (
-              <p className="mt-3 text-xs leading-7 text-muted-foreground">
-                {ev5050
-                  ? "50% مقدمًا و50% عند نهاية المدة. "
-                  : "الدفعة المقدمة تكمل نسبة الدفعة الأخيرة. "}
-                الربح الشهري = الرصيد المؤجل × المعدل الاسمي ÷ 1200. لا يوجد سداد شهري لأصل المبلغ؛
-                عند معدل 0% يكون القسط الشهري صفرًا فعلًا.
-              </p>
-            )}
           </section>
         </div>
         <aside>
@@ -380,55 +371,85 @@ export function Assessment({ product }: { product?: Product }) {
                 <h3 className="font-medium">تقييم القدرة التمويلية</h3>
               </div>
               <span
-                className={`mt-5 inline-block text-sm ${result.status === "تقييم أولي مناسب" ? "text-success" : "text-warning"}`}
+                className={`mt-5 inline-block text-sm ${result.status === "مؤهل للتمويل" ? "text-success" : "text-warning"}`}
               >
                 {result.status}
               </span>
               <div className="py-4 text-center">
-                <p className="text-xs text-muted-foreground">القسط الشهري المتوقع</p>
+                <p className="text-xs text-muted-foreground">القسط الشهري المطلوب (مدخل)</p>
                 <strong className="mt-2 block text-3xl">
-                  {money(result.monthly)} <span className="text-xs">ر.س</span>
+                  {result.supported ? money(result.monthly) : "غير متاح لهذا المنتج"}{" "}
+                  <span className="text-xs">ر.س</span>
                 </strong>
               </div>
+              <p className="my-3 text-xs leading-7 text-muted-foreground">{result.reason}</p>
               {[
-                ["إجمالي الراتب", p.gross],
-                ["صافي الدخل المستخدم", result.income],
-                ["دخل إضافي غير موثق", p.extraVerified ? 0 : p.extra],
-                ["الالتزامات البنكية", p.bank + p.otherBank],
+                ["إجمالي الراتب المدخل", result.gross],
+                ["إجمالي الدخل (الإجمالي + الدخل الآخر)", result.income],
+                ["الراتب بعد التأمينات (للعرض)", result.missing ? null : p.net],
+                ["الالتزامات البنكية (الحالية + المطلوبة)", result.totalBankDebt],
                 ["الالتزامات غير البنكية", result.nonBank],
                 ["المصاريف الشهرية", result.living],
                 ["الفائض الشهري", result.surplus],
-                ["المصاريف لمرة واحدة", p.oneTime],
-                ["فائض بعد المصروف لمرة واحدة", result.surplus - p.oneTime],
-                ["قدرة القسط الإضافي", result.capacity],
-                ["مبلغ التمويل التقديري", result.financed],
-                ["الحد التقديري حسب القدرة", result.principal],
-                ["الدفعة المقدمة", result.down],
-                ["إجمالي المدفوعات التقديرية", result.total],
-                ["تكلفة التمويل التقديرية", result.cost],
+                ["أقصى قسط إضافي بعد القسط المطلوب", result.capacity],
+                ["أقصى مبلغ تمويل تقديري", result.principal],
               ].map(([name, value]) => (
                 <div
                   key={String(name)}
                   className="flex justify-between gap-3 border-b border-border py-3 text-[11px]"
                 >
                   <span className="text-muted-foreground">{name}</span>
-                  <strong>{money(Number(value))} ر.س</strong>
+                  <strong>{money(typeof value === "number" ? value : null)}</strong>
                 </div>
               ))}
-              {auto && (
-                <div className="my-3 bg-cream p-4 text-sm">
-                  <p>دفعة التملك الأخيرة</p>
-                  <strong className="mt-2 block text-xl">{money(result.final)} ر.س</strong>
-                </div>
-              )}
+              <div className="my-3 bg-cream p-4 text-xs leading-7">
+                <p>
+                  إجمالي المدفوعات وتكلفة المنتج{auto ? " ودفعة التملك" : ""}: غير متاح من المرجع.
+                </p>
+                <p>المبلغ المطلوب مدخل للطلب، وليس مبلغ القدرة التقديري.</p>
+              </div>
+              <details className="my-4 text-xs leading-7">
+                <summary className="cursor-pointer">تفصيل الحساب حسب المرجع</summary>
+                <p>
+                  الدخل = {money(result.gross)} + {money(result.missing ? null : p.extra)} ={" "}
+                  {money(result.income)}
+                </p>
+                <p>
+                  الالتزامات للنسبة = الحالية + المطلوبة + غير البنكية ={" "}
+                  {money(
+                    result.existing === null || result.monthly === null
+                      ? null
+                      : result.existing + result.monthly,
+                  )}
+                </p>
+                <p>نسبة الاستقطاع = الالتزامات ÷ الدخل × 100.</p>
+                <p>الفائض = الدخل − المصاريف − الالتزامات.</p>
+                <p>
+                  القسط الإضافي = الأكبر بين صفر و(الدخل × الحد ÷ 100 − الالتزامات، بما فيها القسط
+                  المطلوب).
+                </p>
+                <p>
+                  مبلغ القدرة = القسط الإضافي × [1 − (1 + r)^−n] ÷ r؛ r = المعدل السنوي ÷ 1200، n ={" "}
+                  {p.months} شهرًا. عند معدل صفر: القسط × المدة.
+                </p>
+                <p>
+                  الأهلية: تجاوز عند دخل ≤ 0 أو نسبة أعلى من الحد؛ حدي عند فائض سالب أو نسبة أعلى من
+                  88% من الحد؛ وإلا مؤهل وفق الحساب التجريبي.
+                </p>
+              </details>
               <div className="mt-4">
                 <div className="flex justify-between text-xs">
                   <span>نسبة الاستقطاع المتوقعة</span>
                   <strong>
-                    {result.dbr.toFixed(1)}% / {p.threshold}%
+                    {result.dbr === null ? "غير متاح" : `${result.dbr.toFixed(1)}%`} / {p.threshold}
+                    %
                   </strong>
                 </div>
-                <progress className="mt-3 h-2 w-full accent-primary" max="100" value={result.dbr} />
+                <progress
+                  className="mt-3 h-2 w-full accent-primary"
+                  max="100"
+                  value={result.dbr ?? 0}
+                />
               </div>
               <p className="my-4 text-[10px] leading-6 text-muted-foreground">
                 الالتزامات الحالية والقسط المقترح محسوبة مرة واحدة. حد الاستقطاع افتراضي قابل
@@ -441,7 +462,6 @@ export function Assessment({ product }: { product?: Product }) {
                   result.missing ||
                   p.amount <= 0 ||
                   p.months < 1 ||
-                  (!two && !refinance && p.down > p.amount) ||
                   (selected.existing && !contract.trim())
                 }
                 onClick={async () => {
@@ -458,7 +478,8 @@ export function Assessment({ product }: { product?: Product }) {
               </Button>
               {result.missing && (
                 <p className="mt-3 text-xs text-destructive">
-                  راجعي صافي الدخل والإجمالي؛ البيانات غير مكتملة أو غير متسقة.
+                  أكملي جميع المدخلات، بما فيها القسط المطلوب والمدة والمعدل؛ الحقول الفارغة ليست
+                  صفرًا.
                 </p>
               )}
             </div>
@@ -469,7 +490,7 @@ export function Assessment({ product }: { product?: Product }) {
         <section className="py-8">
           <Heading
             title="قارني السيناريوهات"
-            subtitle="القسط الأقل لا يعني تكلفة أقل؛ راجعي إجمالي المدفوعات والدفعة الأخيرة."
+            subtitle="تقييم القدرة بمدخلات موحدة؛ تسعير المنتجات المتخصص يحتاج نموذجًا معتمدًا."
           />
           <Button
             variant="outline"
@@ -485,19 +506,25 @@ export function Assessment({ product }: { product?: Product }) {
               <div className="panel flex flex-col" key={option.id}>
                 <h3 className="mb-2 text-sm font-medium leading-7">{option.name}</h3>
                 <p className="text-xs text-muted-foreground">{months} شهرًا · مدة موحدة</p>
-                <strong className="my-4 block text-xl">
-                  {money(r.monthly)} ر.س <small className="text-xs font-normal">/ شهر</small>
-                </strong>
-                <p className="mb-2 text-xs">الإجمالي: {money(r.total)} ر.س</p>
-                <p className="mb-2 text-xs">التكلفة: {money(r.cost)} ر.س</p>
-                <p className="mb-2 text-xs">دفعة مقدمة: {money(r.down)} ر.س</p>
-                <p className="mb-2 text-xs">دفعة أخيرة: {money(r.final)} ر.س</p>
-                <p className="mb-4 text-xs leading-6 text-muted-foreground">
-                  {option.existing
-                    ? "يتطلب عقدًا قائمًا والتحقق من بياناته."
-                    : "يخضع للتحقق من الدخل والأهلية والتسعير الرسمي."}{" "}
-                  معدل افتراضي {p.rate}%، الرسوم والتأمين غير مشمولين.
+                <p className="my-4 text-sm">
+                  {r.supported
+                    ? `القسط المطلوب المدخل: ${money(r.monthly)}`
+                    : "حساب المنتج غير متاح"}
                 </p>
+                {r.supported && (
+                  <>
+                    <p className="mb-2 text-xs">أقصى قسط إضافي: {money(r.capacity)}</p>
+                    <p className="mb-2 text-xs">أقصى مبلغ تقديري: {money(r.principal)}</p>
+                  </>
+                )}
+                <p className="mb-4 text-xs leading-6 text-muted-foreground">{r.reason}</p>
+                {r.supported && (
+                  <p className="mb-4 text-xs leading-6 text-muted-foreground">
+                    افتراضات مشتركة: نفس الدخل والالتزامات والقسط المطلوب والمدة والمعدل{" "}
+                    {Number.isFinite(p.rate) ? p.rate : "غير متاح"}%. لذلك تتطابق نتائج القدرة،
+                    وليست عروض أسعار مختلفة للمنتجات.
+                  </p>
+                )}
                 <Button variant="ghost" onClick={() => setDetails(option)}>
                   عرض التفاصيل
                 </Button>
@@ -604,16 +631,16 @@ export function Assessment({ product }: { product?: Product }) {
             المبلغ: {money(p.amount)} ر.س · {p.months} شهرًا
           </p>
           <p className="text-sm">
-            القسط: {money(result.monthly)} · الاستقطاع: {result.dbr.toFixed(1)}%
+            القسط: {result.supported ? money(result.monthly) : "غير متاح لهذا المنتج"} · الاستقطاع:{" "}
+            {result.dbr === null ? "غير متاح" : `${result.dbr.toFixed(1)}%`}
           </p>
           <p className="text-sm">
             الفائض: {money(result.surplus)} ر.س · {result.status}
           </p>
           <p className="text-xs leading-7 text-muted-foreground">
-            نحتاج التحقق من الراتب والتأمينات والالتزامات والمستندات.{" "}
-            {p.extra && !p.extraVerified ? "لم يُحتسب الدخل الإضافي غير الموثق." : ""}{" "}
-            {selected.existing ? `العقد القائم: ${contract}` : ""} القرار لدى الموظف ولا ينفذه
-            المساعد.
+            نحتاج التحقق من الراتب والتأمينات والالتزامات والمستندات. الدخل الآخر المدخل محتسب كما
+            في المرجع. {selected.existing ? `العقد القائم: ${contract}` : ""} القرار لدى الموظف ولا
+            ينفذه المساعد.
           </p>
           <Button
             disabled={busy || !saved}
