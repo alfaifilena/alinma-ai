@@ -4,7 +4,7 @@ import { initialState, stateSchema, type BankState } from "./state";
 import { profileSchema, safeSavings, shortfalls, validateDebit } from "./engine";
 import { beneficiaries } from "./state";
 import { products } from "./catalog";
-import { executeVirtual, switchAccount } from "./virtual";
+import { executeVirtual, switchAccount, appendOperationChat } from "./virtual";
 import { CONFIRMATION_TTL_MS, demoCookieOptions } from "./confirmation";
 import { assessProduct } from "./scenarios";
 async function hash(value: string) {
@@ -88,6 +88,7 @@ export const actionSchema = z.object({
   amount: z.number().finite().min(0).max(10000000).optional(),
   operation: z.enum(["transfer", "bill", "save", "protect", "internal"]).optional(),
   source: z.enum(["current", "savings"]).optional(),
+  initiated_from: z.enum(["chat", "app"]).optional(),
   profile: profileSchema.optional(),
   text: z.string().max(1000).optional(),
   role: z.enum(["customer", "employee"]).optional(),
@@ -132,6 +133,7 @@ export async function perform(input: z.infer<typeof actionSchema>) {
         amount: pending.amount,
         destination: pending.destination,
         source: pending.source,
+        initiated_from: pending.initiated_from ?? "app",
       };
     }
     if (input.kind === "prepare") {
@@ -188,6 +190,7 @@ export async function perform(input: z.infer<typeof actionSchema>) {
       s.pending = {
         id: crypto.randomUUID(),
         kind,
+        initiated_from: input.initiated_from ?? "app",
         amount,
         destination,
         label,
@@ -195,6 +198,7 @@ export async function perform(input: z.infer<typeof actionSchema>) {
         createdAt: date,
         expiresAt: new Date(Date.parse(date) + CONFIRMATION_TTL_MS).toISOString(),
       };
+      appendOperationChat(s, s.pending, "confirmation");
     }
     if (input.kind === "cancel" && s.pending?.id === input.id) s.pending = null;
     if (input.kind === "confirm") {
@@ -211,6 +215,7 @@ export async function perform(input: z.infer<typeof actionSchema>) {
       s.pending = {
         id: crypto.randomUUID(),
         kind: "card",
+        initiated_from: input.initiated_from ?? "app",
         amount: 0,
         destination: "3835",
         label: s.cardFrozen ? "إعادة تفعيل البطاقة •••• 3835" : "إيقاف البطاقة مؤقتًا •••• 3835",
@@ -218,6 +223,7 @@ export async function perform(input: z.infer<typeof actionSchema>) {
         createdAt: date,
         expiresAt: new Date(Date.parse(date) + CONFIRMATION_TTL_MS).toISOString(),
       };
+      appendOperationChat(s, s.pending, "confirmation");
     }
     if (input.kind === "profile" && input.profile) s.profile = input.profile;
     if (input.kind === "buffer") s.buffer = z.number().min(0).max(100000).parse(input.amount);
@@ -234,6 +240,7 @@ export async function perform(input: z.infer<typeof actionSchema>) {
         customer: s.name,
         customerId: s.customer,
         product: product.id,
+        initiated_from: input.initiated_from ?? "app",
         purpose: input.text ?? product.name,
         amount: s.profile.amount,
         months: s.profile.months,

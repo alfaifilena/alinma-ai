@@ -212,7 +212,7 @@ export function Assistant() {
                       size="sm"
                       disabled={amount <= 0 || busy}
                       onClick={() =>
-                        act({ kind: "prepare", operation: "transfer", amount, destination: b.id })
+                        act({ kind: "prepare", operation: "transfer", amount, destination: b.id, initiated_from: "chat" })
                       }
                     >
                       اختيار ومراجعة
@@ -229,7 +229,7 @@ export function Assistant() {
                   <Button
                     key={b.id}
                     variant="outline"
-                    onClick={() => act({ kind: "prepare", operation: "bill", destination: b.id })}
+                    onClick={() => act({ kind: "prepare", operation: "bill", destination: b.id, initiated_from: "chat" })}
                   >
                     مراجعة دفع {b.name}
                   </Button>

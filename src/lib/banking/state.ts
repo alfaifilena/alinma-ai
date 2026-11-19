@@ -39,6 +39,7 @@ const baseStateSchema = z.object({
       amount: z.number(),
       date: z.string(),
       type: z.string(),
+      initiated_from: z.enum(["chat", "app"]).optional(),
       source: z.enum(["current", "savings"]).optional(),
       destination: z.enum(["current", "savings"]).optional(),
     }),
@@ -59,6 +60,7 @@ const baseStateSchema = z.object({
       customer: z.string(),
       customerId: z.string().optional(),
       product: z.string(),
+      initiated_from: z.enum(["chat", "app"]).optional(),
       purpose: z.string(),
       amount: z.number(),
       months: z.number(),
@@ -74,6 +76,7 @@ const baseStateSchema = z.object({
     .object({
       id: z.string(),
       kind: z.enum(["transfer", "bill", "save", "protect", "card", "internal"]),
+      initiated_from: z.enum(["chat", "app"]).optional(),
       source: z.enum(["current", "savings"]).optional(),
       amount: z.number(),
       destination: z.string(),

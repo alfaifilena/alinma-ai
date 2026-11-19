@@ -1,5 +1,9 @@
 # Alinma Smart AI
 
+- [x] Track app/chat operation origin without changing existing ledgers or conversations
+- [x] Restrict confirmation and result messages to assistant-initiated actions
+- [x] Test direct and chat transfers, persistence and updated account reads
+
 - [x] Add four matching home shortcuts and move the existing goal card to the savings page
 - [x] Preserve savings recommendations and confirmed transfers; show savings-specific history
 - [x] Verify balances, refresh, back navigation and both themes on mobile/desktop

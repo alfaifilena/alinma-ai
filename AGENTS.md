@@ -50,5 +50,6 @@ use the editor.
 - Apply the shared theme through the document dark class with browser preference storage read after hydration; semantic global tokens theme all banking pages without changing customer state.
 - Keep global Arabic readability rules scoped to the banking shell and portal dialogs in the shared stylesheet; adapt fixed-height surfaces and controls to readable text rather than shrinking labels.
 - Keep the savings overview and savings-only ledger on the dedicated savings page, reusing existing recommendation and confirmed internal-transfer actions so presentation changes never reset balances or fork banking logic.
+- Keep conversation messages separate from transaction records; persist app/chat origin on pending actions and ledgers, default legacy actions to app, and append confirmation/results only from the stored chat origin so shared confirmation UI cannot change provenance.
 
 <!-- AGENT-MEMORY:END -->

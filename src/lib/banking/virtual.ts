@@ -2,6 +2,24 @@ import { accountSchema, initialState, type BankState } from "./state";
 import { validateDebit } from "./engine";
 import { confirmationExpired } from "./confirmation";
 
+export function appendOperationChat(
+  s: BankState,
+  operation: NonNullable<BankState["pending"]>,
+  stage: "confirmation" | "result",
+) {
+  if (operation.initiated_from !== "chat") return;
+  s.messages.push({
+    id: stage === "result" ? operation.id : `${operation.id}-confirmation`,
+    role: "assistant",
+    parts: [{
+      type: "text",
+      text: stage === "confirmation"
+        ? `يرجى مراجعة وتأكيد العملية التجريبية: ${operation.label}، ${operation.amount} ريال. لم تُنفذ العملية بعد.`
+        : `اكتملت العملية التجريبية: ${operation.label}، ${operation.amount} ريال. الرصيد الجاري الآن ${s.balance} ريال، والادخار ${s.savings} ريال. المرجع ${operation.id.slice(0, 8)}.`,
+    }],
+  });
+}
+
 export function demoAccount(id: string) {
   const account = accountSchema.parse(structuredClone(initialState));
   account.customer = id;
@@ -35,6 +53,7 @@ export function executeVirtual(s: BankState, id: string, date: string) {
   if (p.kind === "card") {
     if (p.cardFrozen === undefined) throw new Error("يرجى تجديد تأكيد البطاقة");
     s.cardFrozen = p.cardFrozen;
+    appendOperationChat(s, p, "result");
     s.executed.push(p.id);
     s.pending = null;
     s.notifications.unshift({
@@ -76,6 +95,7 @@ export function executeVirtual(s: BankState, id: string, date: string) {
         amount: p.amount,
         date,
         type: "transfer",
+        initiated_from: p.initiated_from ?? "app",
       });
       target.notifications.unshift({
         id: p.id,
@@ -96,21 +116,13 @@ export function executeVirtual(s: BankState, id: string, date: string) {
     amount: fromSavings ? p.amount : -p.amount,
     date,
     type: p.kind,
+    initiated_from: p.initiated_from ?? "app",
     ...(p.kind === "internal"
       ? { source: p.source, destination: fromSavings ? ("current" as const) : ("savings" as const) }
       : {}),
   });
   s.executed.push(p.id);
   s.pending = null;
-  s.messages.push({
-    id: p.id,
-    role: "assistant",
-    parts: [
-      {
-        type: "text",
-        text: `اكتملت العملية التجريبية: ${p.label}، ${p.amount} ريال. الرصيد الجاري الآن ${s.balance} ريال، والادخار ${s.savings} ريال. المرجع ${p.id.slice(0, 8)}.`,
-      },
-    ],
-  });
+  appendOperationChat(s, p, "result");
   return true;
 }

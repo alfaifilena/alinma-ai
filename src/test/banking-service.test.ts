@@ -44,7 +44,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
     },
   },
 }));
-import { perform } from "@/lib/banking/service.server";
+import { perform, toolRead } from "@/lib/banking/service.server";
 beforeEach(() => {
   vi.stubGlobal("crypto", webcrypto);
   store.token = "private-test-session";
@@ -57,6 +57,55 @@ beforeEach(() => {
   store.cookie.mockClear();
 });
 describe("persisted confirmation lifecycle", () => {
+  it.each(["transfer", "bill", "save", "protect", "internal", "card"] as const)(
+    "direct %s preserves the conversation while persisting the banking action",
+    async (operation) => {
+      const existing = [{ id: "existing", role: "user" as const, parts: [{ type: "text" as const, text: "سؤالي السابق" }] }];
+      (store.row.state as typeof initialState).messages = structuredClone(existing);
+      const intent = await perform(operation === "card" ? { kind: "card" } : {
+        kind: "prepare", operation, amount: 500,
+        destination: operation === "bill" ? "electric" : operation === "internal" ? "savings" : "b1",
+        ...(operation === "internal" ? { source: "current" as const } : {}),
+      });
+      expect(intent.pending?.initiated_from).toBe("app");
+      expect(intent.messages).toEqual(existing);
+      const result = await perform({ kind: "confirm", id: intent.pending?.id, initiated_from: "chat" });
+      expect(result.messages).toEqual(existing);
+      expect((store.row.state as typeof initialState).messages).toEqual(existing);
+      expect(result.executed).toContain(intent.pending?.id);
+      if (operation === "card") expect(result.cardFrozen).toBe(true);
+      else expect(result.transactions[0]).toMatchObject({ id: intent.pending?.id, initiated_from: "app", type: operation });
+    },
+  );
+  it("direct 500 SAR transfer updates live read tools without adding chat messages", async () => {
+    const intent = await perform({ kind: "prepare", operation: "transfer", amount: 500, destination: "b1" });
+    const result = await perform({ kind: "confirm", id: intent.pending?.id });
+    expect(result.balance).toBe(24080.75);
+    expect(result.messages).toHaveLength(0);
+    expect(await toolRead("getAccounts", {}, result)).toMatchObject({ balance: 24080.75 });
+    expect(await toolRead("getTransactions", {}, result)).toContainEqual(expect.objectContaining({ amount: -500 }));
+  });
+  it("chat 500 SAR transfer retains origin through renewal and emits one result after confirmation", async () => {
+    const intent = await perform({ kind: "prepare", operation: "transfer", amount: 500, destination: "b1", initiated_from: "chat" });
+    expect(intent.messages).toHaveLength(1);
+    expect(intent.balance).toBe(24580.75);
+    const renewed = await perform({ kind: "renew", id: intent.pending?.id, initiated_from: "app" });
+    expect(renewed.pending?.initiated_from).toBe("chat");
+    const result = await perform({ kind: "confirm", id: renewed.pending?.id });
+    expect(result.balance).toBe(24080.75);
+    expect(result.transactions[0]?.initiated_from).toBe("chat");
+    expect(result.messages.filter((m) => m.id === renewed.pending?.id)).toHaveLength(1);
+    expect(result.messages).toHaveLength(3);
+    const duplicate = await perform({ kind: "confirm", id: renewed.pending?.id });
+    expect(duplicate.messages).toEqual(result.messages);
+    expect((store.row.state as typeof initialState).messages).toEqual(result.messages);
+  });
+  it("direct financing submission preserves chat and stores application origin", async () => {
+    (store.row.state as typeof initialState).profile = structuredClone(referencePresets.personal);
+    const result = await perform({ kind: "submit", destination: "personal-1", id: "FIN-APP-ONLY" });
+    expect(result.applications[0]).toMatchObject({ id: "FIN-APP-ONLY", initiated_from: "app" });
+    expect(result.messages).toHaveLength(0);
+  });
   it("persists the selected same-product duration and reproduces its employee calculations", async () => {
     const product = products.find((p) => p.id === "personal-1");
     if (!product) throw new Error("missing product");
