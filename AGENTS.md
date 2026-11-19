@@ -41,7 +41,7 @@ use the editor.
 - Pending operations have server-generated deadlines; only explicit ID-scoped cancellation deletes them, while modal dismissal preserves them for navigation and renewal.
 - Keep demo startup independent of browser Auth: its functions use the HTTP-only demo cookie, so do not register the generated global bearer attacher until real account-authenticated functions exist.
 - Keep each demo customer's ledger in the same revision-checked session document so debit and recipient credit persist atomically; use browser-safe virtual operation functions for rule tests.
-- Compare catalog products using one customer-selected duration and persist the product selection separately from the financial profile so workflow choices survive refresh.
+- Compare three repayment durations of the selected product using the reference amortization helper and documented reference limits; persist chosen months and its calculated requested installment through the existing profile selection action so employee reports reproduce the scenario.
 - Demo role selection authorizes only synthetic hackathon actions and is never production bank employee authentication.
 - Use Gateway Responses streaming for the single account-backed assistant conversation, with read-only tools and separate visual confirmations for money movement.
 - Render banking pages through the root provider and shared shell; route layouts must render Outlet so financing detail pages remain reachable.

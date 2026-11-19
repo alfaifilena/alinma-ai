@@ -133,12 +133,11 @@ describe("confirmed fictional banking", () => {
     expect(s.balance).toBe(2575.8);
     expect(s.savings).toBe(6074.2);
   });
-  it("keeps the selected duration across every compared product", () => {
+  it("does not generate unsupported auto durations", () => {
     const product = products.find((p) => p.id === "auto-1");
     if (!product) throw new Error("product missing");
     const scenarios = compareProducts({ ...initialState.profile, months: 48 }, product);
-    expect(scenarios).toHaveLength(5);
-    for (const scenario of scenarios) expect(scenario.months).toBe(48);
+    expect(scenarios).toHaveLength(0);
   });
   it("retains selected financing product on switching and serialization", () => {
     const s = fresh();

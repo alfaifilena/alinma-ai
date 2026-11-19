@@ -1,5 +1,9 @@
 # Alinma Smart AI
 
+- [x] Replace product comparisons with three supported duration scenarios for the same product
+- [x] Persist the chosen duration and installment into the application and existing employee report
+- [x] Test duration limits, reference amortization, selection, refresh and employee readback
+
 - [x] Restore original HTML calculation inputs and formulas in one shared engine
 - [x] Show missing and unsupported calculations honestly with a traceable breakdown
 - [x] Compare original presets and input variations against the actual HTML calculator

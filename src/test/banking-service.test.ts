@@ -2,6 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { webcrypto } from "node:crypto";
 import { initialState } from "@/lib/banking/state";
 import { CONFIRMATION_TTL_MS, demoCookieOptions } from "@/lib/banking/confirmation";
+import { referencePresets } from "@/lib/banking/reference-presets";
+import { compareProducts, assessProduct } from "@/lib/banking/scenarios";
+import { products } from "@/lib/banking/catalog";
 
 const store = vi.hoisted(() => ({
   token: "private-test-session" as string | undefined,
@@ -54,6 +57,30 @@ beforeEach(() => {
   store.cookie.mockClear();
 });
 describe("persisted confirmation lifecycle", () => {
+  it("persists the selected same-product duration and reproduces its employee calculations", async () => {
+    const product = products.find((p) => p.id === "personal-1");
+    if (!product) throw new Error("missing product");
+    const scenario = compareProducts({ ...referencePresets.personal, months: 48 }, product)[0];
+    if (!scenario) throw new Error("missing scenario");
+    await perform({ kind: "selection", destination: product.id, profile: scenario.profile });
+    const submitted = await perform({
+      kind: "submit",
+      destination: product.id,
+      id: "FIN-DURATION-36",
+    });
+    const app = submitted.applications[0];
+    if (!app) throw new Error("missing application");
+    expect(app.product).toBe("personal-1");
+    expect(app.months).toBe(36);
+    expect(app.amount).toBe(100000);
+    expect(app.profile.requestedInstallment).toBe(scenario.result.monthly);
+    const persisted = store.row.state as typeof initialState;
+    expect(persisted.applications[0]?.months).toBe(36);
+    const report = assessProduct(app.profile, product);
+    expect(report.dbr).toBe(scenario.result.dbr);
+    expect(report.surplus).toBe(scenario.result.surplus);
+    expect(report.principal).toBe(scenario.result.principal);
+  });
   it("confirms all 21,100 savings into current and persists both balances and history", async () => {
     const s = store.row.state as typeof initialState;
     s.savings = 21100;
