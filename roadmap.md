@@ -1,5 +1,8 @@
 # Alinma Smart AI
 
+- [x] Add shared secondary-page back arrows and financing confirmation arrows with safe parent fallbacks
+- [x] Verify history, direct-entry fallback, preserved financing inputs and selection on desktop and mobile
+
 - [x] Separate financing input and results routes with preserved customer drafts and clear validation
 - [x] Carry the selected recalculated scenario into confirmation and employee review
 - [x] Verify editing, recalculation, selection, submission and mobile layout

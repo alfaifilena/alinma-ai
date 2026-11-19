@@ -24,6 +24,7 @@ import { confirmationExpired } from "@/lib/banking/confirmation";
 import { useBank } from "./provider";
 import { AssistantAvatar } from "./assistant-avatar";
 import { money } from "@/lib/banking/engine";
+import { BackArrow } from "./back-navigation";
 export const navigation = [
   { to: "/", name: "الرئيسية", icon: Home },
   { to: "/assistant", name: "المساعد الذكي", icon: AssistantAvatar },
@@ -152,7 +153,10 @@ export function BankingShell({ children }: { children: ReactNode }) {
             </Button>
           </div>
         </header>
-        <main className="page-body">{children}</main>
+        <main className="page-body">
+          {path !== "/" && <div className="mb-3 flex justify-start"><BackArrow /></div>}
+          {children}
+        </main>
       </div>
       <nav className="bottom-nav">
         {[navigation[0], navigation[2], navigation[3], navigation[5], navigation[1]].map((n) => (

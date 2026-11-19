@@ -10,6 +10,7 @@ import { financingErrors } from "@/lib/banking/financing-flow";
 import { compareProducts, assessProduct, durationLimits } from "@/lib/banking/scenarios";
 import { products } from "@/lib/banking/catalog";
 import { money } from "@/lib/banking/engine";
+import { BackArrow } from "./back-navigation";
 export function FinancingResults() {
   const { state, act, busy } = useBank();
   const { draft, setDraft, ready } = useFinancingFlow();
@@ -271,6 +272,7 @@ export function FinancingResults() {
       </Button>
       <Dialog open={!!submitted} onOpenChange={() => setSubmitted("")}>
         <DialogContent dir="rtl">
+          <div className="flex justify-end"><BackArrow onBack={() => setSubmitted("")} /></div>
           <DialogTitle>تم إرسال طلب التمويل</DialogTitle>
           <DialogDescription className="leading-8">
             تم إرسال طلب التمويل بنجاح ومشاركة تفاصيله مع الموظف المختص لمراجعته. يمكنك متابعة حالة
@@ -290,6 +292,7 @@ export function FinancingResults() {
       </Dialog>
       <Dialog open={review} onOpenChange={setReview}>
         <DialogContent dir="rtl" className="max-h-[85vh] overflow-y-auto">
+          <div className="flex justify-end"><BackArrow onBack={() => setReview(false)} /></div>
           <FinancingProgress step={3} />
           <DialogTitle>تقرير التقييم المالي الأولي</DialogTitle>
           <DialogDescription>
