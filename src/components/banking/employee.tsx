@@ -2,7 +2,8 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Heading } from "./shell";
 import { useBank } from "./provider";
-import { assess, money } from "@/lib/banking/engine";
+import { money } from "@/lib/banking/engine";
+import { assessProduct } from "@/lib/banking/scenarios";
 import { products } from "@/lib/banking/catalog";
 import { ShieldCheck, ClipboardList } from "lucide-react";
 export function Employee() {
@@ -13,14 +14,7 @@ export function Employee() {
   const app = state.applications.find((a) => a.id === selected);
   const product = products.find((p) => p.id === app?.product);
   const report = app
-    ? assess(
-        app.profile,
-        app.amount,
-        app.months,
-        product?.category === "auto",
-        product?.calculator === "two-payment",
-        product?.category === "estate",
-      )
+    ? assessProduct({ ...app.profile, amount: app.amount, months: app.months }, product)
     : null;
   return (
     <>
@@ -93,7 +87,14 @@ export function Employee() {
                       <td>{products.find((p) => p.id === a.product)?.name}</td>
                       <td>{money(a.amount)}</td>
                       <td>{a.date.slice(0, 10)}</td>
-                      <td>{assess(a.profile).status}</td>
+                      <td>
+                        {
+                          assessProduct(
+                            a.profile,
+                            products.find((p) => p.id === a.product),
+                          ).status
+                        }
+                      </td>
                       <td>{a.status}</td>
                       <td>
                         <Button

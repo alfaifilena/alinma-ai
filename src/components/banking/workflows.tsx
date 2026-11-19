@@ -16,6 +16,84 @@ import { useBank } from "./provider";
 import { BankCard, Transactions } from "./dashboard";
 import { beneficiaries } from "@/lib/banking/state";
 import { money, normalizeArabic, safeSavings, shortfalls } from "@/lib/banking/engine";
+function InternalTransfer() {
+  const { state, act, busy } = useBank();
+  const [source, setSource] = useState<"current" | "savings">("savings");
+  const [amount, setAmount] = useState("");
+  const destination = source === "savings" ? "current" : "savings";
+  const balance = source === "savings" ? state.savings : state.balance;
+  const value = Number(amount);
+  const valid = Number.isFinite(value) && value > 0 && value <= balance;
+  return (
+    <section className="form-section">
+      <h3>تحويل بين حساباتي</h3>
+      <div className="form-grid">
+        <label>
+          <span className="field-label">من الحساب</span>
+          <select
+            className="field"
+            value={source}
+            onChange={(e) => setSource(e.target.value === "savings" ? "savings" : "current")}
+          >
+            <option value="current">الحساب الجاري</option>
+            <option value="savings">حساب الادخار</option>
+          </select>
+        </label>
+        <label>
+          <span className="field-label">إلى الحساب</span>
+          <select
+            className="field"
+            value={destination}
+            onChange={(e) => setSource(e.target.value === "current" ? "savings" : "current")}
+          >
+            <option value="current">الحساب الجاري</option>
+            <option value="savings">حساب الادخار</option>
+          </select>
+        </label>
+        <label>
+          <span className="field-label">مبلغ التحويل الداخلي</span>
+          <input
+            className="field"
+            type="number"
+            min="0.01"
+            step="0.01"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+          />
+        </label>
+      </div>
+      <div className="my-4 flex flex-wrap gap-6 text-sm">
+        <p>
+          الحساب الجاري: <strong>{money(state.balance)} ر.س</strong>
+        </p>
+        <p>
+          حساب الادخار: <strong>{money(state.savings)} ر.س</strong>
+        </p>
+      </div>
+      {value > balance && (
+        <p role="alert" className="mb-3 text-sm text-destructive">
+          الرصيد المتاح لا يكفي لهذه العملية
+        </p>
+      )}
+      <Button
+        disabled={busy || !valid}
+        onClick={async () => {
+          const result = await act({
+            kind: "prepare",
+            operation: "internal",
+            source,
+            destination,
+            amount: value,
+          });
+          if (result) setAmount("");
+        }}
+      >
+        <ArrowLeftRight />
+        مراجعة التحويل الداخلي
+      </Button>
+    </section>
+  );
+}
 export function Transfers() {
   const { state, act, busy } = useBank();
   const [query, setQuery] = useState("");
@@ -29,6 +107,7 @@ export function Transfers() {
   return (
     <>
       <Heading title="التحويلات" subtitle="اختاري المستفيد وراجعي بيانات التحويل قبل التأكيد." />
+      <InternalTransfer />
       <div className="grid gap-8 lg:grid-cols-[1.3fr_1fr]">
         <div>
           <label className="field-label">المبلغ بالريال السعودي</label>
@@ -196,6 +275,7 @@ export function Savings() {
           <strong>{money(state.buffer)} ر.س</strong>
         </div>
       </div>
+      <InternalTransfer />
       <section className="form-section">
         <label className="field-label">مبلغ الأمان الذي تريدين الاحتفاظ به</label>
         <input

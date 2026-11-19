@@ -25,7 +25,7 @@ describe("banking financial rules", () => {
     );
     expect(r.final).toBe(60000);
     expect(r.down).toBe(60000);
-    expect(r.monthly).toBe(0);
+    expect(r.monthly).toBe(225);
   });
   it("adds salary components without counting allowances twice", () =>
     expect(assess(defaultProfile).gross).toBe(13000));

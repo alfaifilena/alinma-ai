@@ -54,6 +54,75 @@ beforeEach(() => {
   store.cookie.mockClear();
 });
 describe("persisted confirmation lifecycle", () => {
+  it("confirms all 21,100 savings into current and persists both balances and history", async () => {
+    const s = store.row.state as typeof initialState;
+    s.savings = 21100;
+    const intent = await perform({
+      kind: "prepare",
+      operation: "internal",
+      source: "savings",
+      destination: "current",
+      amount: 21100,
+    });
+    expect(intent.savings).toBe(21100);
+    const renewed = await perform({ kind: "renew", id: intent.pending?.id });
+    expect(renewed.pending?.source).toBe("savings");
+    const result = await perform({ kind: "confirm", id: renewed.pending?.id });
+    expect(result.savings).toBe(0);
+    expect(result.balance).toBe(45680.75);
+    expect(store.row.state).toMatchObject({ savings: 0, balance: 45680.75 });
+    expect(result.transactions[0]).toMatchObject({
+      type: "internal",
+      amount: 21100,
+      source: "savings",
+      destination: "current",
+    });
+    const duplicate = await perform({ kind: "confirm", id: renewed.pending?.id });
+    expect(duplicate.balance).toBe(45680.75);
+  });
+  it("allows an explicit current-to-savings transfer beyond the safe recommendation", async () => {
+    const intent = await perform({
+      kind: "prepare",
+      operation: "internal",
+      source: "current",
+      destination: "savings",
+      amount: 21100,
+    });
+    const result = await perform({ kind: "confirm", id: intent.pending?.id });
+    expect(result.balance).toBe(3480.75);
+    expect(result.savings).toBe(28600);
+    expect(store.row.state).toMatchObject({ balance: 3480.75, savings: 28600 });
+    expect(result.transactions[0]).toMatchObject({
+      type: "internal",
+      amount: -21100,
+      source: "current",
+      destination: "savings",
+    });
+  });
+  it("rejects insufficient savings without moving money", async () => {
+    await expect(
+      perform({
+        kind: "prepare",
+        operation: "internal",
+        source: "savings",
+        destination: "current",
+        amount: 21100,
+      }),
+    ).rejects.toThrow("الرصيد المتاح");
+    expect(store.row.revision).toBe(0);
+  });
+  it("rejects an internal transfer to the same account", async () => {
+    await expect(
+      perform({
+        kind: "prepare",
+        operation: "internal",
+        source: "savings",
+        destination: "savings",
+        amount: 500,
+      }),
+    ).rejects.toThrow("حسابين مختلفين");
+    expect(store.row.revision).toBe(0);
+  });
   it("creates a server deadline and uses an embedded-safe private cookie", async () => {
     const state = await perform({
       kind: "prepare",

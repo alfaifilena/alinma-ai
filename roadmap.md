@@ -1,5 +1,10 @@
 # Alinma Smart AI
 
+- [x] Correct product-specific leasing, EV 50/50 and ownership refinancing calculations
+- [x] Enable confirmed internal transfers in both directions with persistent history
+- [x] Replace all assistant avatars with the premium cartoon robot
+- [x] Validate financial rules, banking persistence and financing/employee regression flows
+
 - [x] Repair embedded-preview session persistence, confirmation validity and stale cancellation
 - [x] Verify expiry renewal, duplicate safeguards and restored banking/financing flows
 

@@ -44,7 +44,13 @@ export function executeVirtual(s: BankState, id: string, date: string) {
     });
     return true;
   }
-  const source = p.kind === "protect" ? s.savings : s.balance;
+  const fromSavings = p.kind === "protect" || (p.kind === "internal" && p.source === "savings");
+  if (
+    p.kind === "internal" &&
+    (!p.source || !["current", "savings"].includes(p.destination) || p.source === p.destination)
+  )
+    throw new Error("اختاري حسابين مختلفين للتحويل");
+  const source = fromSavings ? s.savings : s.balance;
   const remaining = validateDebit(source, p.amount);
   if (p.kind === "transfer" && p.destination === `demo-${s.customer}`)
     throw new Error("اختاري حسابًا آخر للتحويل");
@@ -52,12 +58,13 @@ export function executeVirtual(s: BankState, id: string, date: string) {
     p.kind === "bill" ? s.bills.find((b) => b.id === p.destination && !b.paid) : undefined;
   if (p.kind === "bill" && (!bill || bill.amount !== p.amount))
     throw new Error("الفاتورة غير متاحة للدفع");
-  if (p.kind === "protect") {
+  if (fromSavings) {
     s.savings = remaining;
     s.balance = Math.round((s.balance + p.amount) * 100) / 100;
   } else {
     s.balance = remaining;
-    if (p.kind === "save") s.savings = Math.round((s.savings + p.amount) * 100) / 100;
+    if (p.kind === "save" || p.kind === "internal")
+      s.savings = Math.round((s.savings + p.amount) * 100) / 100;
     if (bill) bill.paid = true;
     if (p.kind === "transfer" && p.destination.startsWith("demo-")) {
       const targetId = p.destination.slice(5);
@@ -86,9 +93,12 @@ export function executeVirtual(s: BankState, id: string, date: string) {
         : p.kind === "protect"
           ? "تغطية المستحقات من الادخار"
           : p.label,
-    amount: p.kind === "protect" ? p.amount : -p.amount,
+    amount: fromSavings ? p.amount : -p.amount,
     date,
     type: p.kind,
+    ...(p.kind === "internal"
+      ? { source: p.source, destination: fromSavings ? ("current" as const) : ("savings" as const) }
+      : {}),
   });
   s.executed.push(p.id);
   s.pending = null;

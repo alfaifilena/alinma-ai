@@ -1,11 +1,12 @@
 import { getCookie, setCookie, setResponseHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { initialState, stateSchema, type BankState } from "./state";
-import { assess, profileSchema, safeSavings, shortfalls, validateDebit } from "./engine";
+import { profileSchema, safeSavings, shortfalls, validateDebit } from "./engine";
 import { beneficiaries } from "./state";
 import { products } from "./catalog";
 import { executeVirtual, switchAccount } from "./virtual";
 import { CONFIRMATION_TTL_MS, demoCookieOptions } from "./confirmation";
+import { assessProduct } from "./scenarios";
 async function hash(value: string) {
   return Array.from(
     new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value))),
@@ -85,7 +86,8 @@ export const actionSchema = z.object({
   id: z.string().max(100).optional(),
   destination: z.string().max(100).optional(),
   amount: z.number().finite().min(0).max(10000000).optional(),
-  operation: z.enum(["transfer", "bill", "save", "protect"]).optional(),
+  operation: z.enum(["transfer", "bill", "save", "protect", "internal"]).optional(),
+  source: z.enum(["current", "savings"]).optional(),
   profile: profileSchema.optional(),
   text: z.string().max(1000).optional(),
   role: z.enum(["customer", "employee"]).optional(),
@@ -129,6 +131,7 @@ export async function perform(input: z.infer<typeof actionSchema>) {
         operation: pending.kind === "card" ? undefined : pending.kind,
         amount: pending.amount,
         destination: pending.destination,
+        source: pending.source,
       };
     }
     if (input.kind === "prepare") {
@@ -160,17 +163,35 @@ export async function perform(input: z.infer<typeof actionSchema>) {
         label = "حساب الادخار";
         destination = "savings";
       }
+      if (kind === "internal") {
+        if (
+          !input.source ||
+          !["current", "savings"].includes(destination) ||
+          input.source === destination
+        )
+          throw new Error("اختاري حسابين مختلفين للتحويل");
+        label =
+          input.source === "savings"
+            ? "تحويل داخلي من حساب الادخار إلى الحساب الجاري"
+            : "تحويل داخلي من الحساب الجاري إلى حساب الادخار";
+      }
       if (kind === "protect") {
         label = "الحساب الجاري";
         destination = "current";
-        validateDebit(s.savings, amount);
-      } else validateDebit(s.balance, amount);
+      }
+      validateDebit(
+        kind === "protect" || (kind === "internal" && input.source === "savings")
+          ? s.savings
+          : s.balance,
+        amount,
+      );
       s.pending = {
         id: crypto.randomUUID(),
         kind,
         amount,
         destination,
         label,
+        ...(kind === "internal" ? { source: input.source } : {}),
         createdAt: date,
         expiresAt: new Date(Date.parse(date) + CONFIRMATION_TTL_MS).toISOString(),
       };
@@ -205,7 +226,7 @@ export async function perform(input: z.infer<typeof actionSchema>) {
       if (!product) throw new Error("المنتج غير موجود");
       if (input.id && s.applications.some((a) => a.id === input.id))
         return { ...s, demoRole: session.role };
-      const a = assess(s.profile);
+      const a = assessProduct(s.profile, product);
       if (a.missing) throw new Error("يرجى استكمال صافي الدخل والتحقق من البيانات");
       const id = input.id ?? `FIN-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
       s.applications.unshift({
@@ -252,7 +273,11 @@ export async function toolRead(name: string, args: Record<string, unknown>, s: B
   if (name === "getBills") return s.bills;
   if (name === "getCards") return { last: "3835", frozen: s.cardFrozen };
   if (name === "getFinancingCatalog") return products;
-  if (name === "calculateAffordability") return assess(s.profile);
+  if (name === "calculateAffordability")
+    return assessProduct(
+      s.profile,
+      products.find((p) => p.id === s.selectedProduct),
+    );
   if (name === "getApplications")
     return s.applications.filter((a) =>
       a.customerId ? a.customerId === s.customer : a.customer === s.name,

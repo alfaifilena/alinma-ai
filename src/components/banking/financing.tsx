@@ -14,9 +14,9 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { useBank } from "./provider";
 import { Heading } from "./shell";
-import { compareProducts } from "@/lib/banking/scenarios";
+import { compareProducts, assessProduct } from "@/lib/banking/scenarios";
 import { categories, products, type Product } from "@/lib/banking/catalog";
-import { assess, expenseFields, money, type FinancialProfile } from "@/lib/banking/engine";
+import { expenseFields, money, type FinancialProfile } from "@/lib/banking/engine";
 export function FinancingHome() {
   return (
     <>
@@ -138,7 +138,9 @@ export function Assessment({ product }: { product?: Product }) {
   if (!selected) throw new Error("كتالوج التمويل غير متاح");
   const auto = selected.category === "auto";
   const two = selected.calculator === "two-payment";
-  const result = assess(p, p.amount, p.months, auto, two, selected.category === "estate");
+  const refinance = selected.id === "auto-4";
+  const ev5050 = selected.id === "auto-6";
+  const result = assessProduct(p, selected);
   const update = (key: keyof FinancialProfile, value: unknown) => {
     setP((prev) => ({ ...prev, [key]: value }));
     setSaved(false);
@@ -319,18 +321,21 @@ export function Assessment({ product }: { product?: Product }) {
             <div className="form-grid">
               {num(
                 "amount",
-                auto
-                  ? "سعر السيارة"
-                  : selected.category === "estate"
-                    ? "قيمة العقار / ميزانية البناء"
-                    : "المبلغ المطلوب",
+                refinance
+                  ? "مبلغ دفعة التملك المطلوب إعادة تمويلها"
+                  : auto
+                    ? "سعر السيارة"
+                    : selected.category === "estate"
+                      ? "قيمة العقار / ميزانية البناء"
+                      : "المبلغ المطلوب",
               )}
               {num("months", "مدة التمويل بالأشهر")}
               {num("rate", "معدل ربح اسمي افتراضي % (ليس APR)")}
               {num("threshold", "حد الاستقطاع الافتراضي %")}
-              {(auto || selected.category === "estate") && num("down", "الدفعة المقدمة")}
-              {auto && !two && num("balloon", "دفعة التملك الأخيرة %")}
-              {two && (
+              {((auto && !two && !refinance) || selected.category === "estate") &&
+                num("down", "الدفعة المقدمة")}
+              {auto && !two && !refinance && num("balloon", "دفعة التملك الأخيرة %")}
+              {two && !ev5050 && (
                 <label>
                   <span className="field-label">نظام الدفعتين</span>
                   <select
@@ -356,6 +361,15 @@ export function Assessment({ product }: { product?: Product }) {
               الحسبة توضيحية وليست عرضًا من المصرف. معدل الربح الاسمي ليس معدل النسبة السنوية.
               التأمين والرسوم الإدارية غير متضمنة وتحتاج تسعيرًا رسميًا.
             </p>
+            {two && (
+              <p className="mt-3 text-xs leading-7 text-muted-foreground">
+                {ev5050
+                  ? "50% مقدمًا و50% عند نهاية المدة. "
+                  : "الدفعة المقدمة تكمل نسبة الدفعة الأخيرة. "}
+                الربح الشهري = الرصيد المؤجل × المعدل الاسمي ÷ 1200. لا يوجد سداد شهري لأصل المبلغ؛
+                عند معدل 0% يكون القسط الشهري صفرًا فعلًا.
+              </p>
+            )}
           </section>
         </div>
         <aside>
@@ -387,7 +401,9 @@ export function Assessment({ product }: { product?: Product }) {
                 ["المصاريف لمرة واحدة", p.oneTime],
                 ["فائض بعد المصروف لمرة واحدة", result.surplus - p.oneTime],
                 ["قدرة القسط الإضافي", result.capacity],
-                ["مبلغ تمويل تقديري", result.principal],
+                ["مبلغ التمويل التقديري", result.financed],
+                ["الحد التقديري حسب القدرة", result.principal],
+                ["الدفعة المقدمة", result.down],
                 ["إجمالي المدفوعات التقديرية", result.total],
                 ["تكلفة التمويل التقديرية", result.cost],
               ].map(([name, value]) => (
@@ -425,7 +441,7 @@ export function Assessment({ product }: { product?: Product }) {
                   result.missing ||
                   p.amount <= 0 ||
                   p.months < 1 ||
-                  p.down > p.amount ||
+                  (!two && !refinance && p.down > p.amount) ||
                   (selected.existing && !contract.trim())
                 }
                 onClick={async () => {

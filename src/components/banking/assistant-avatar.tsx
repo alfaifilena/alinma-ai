@@ -1,4 +1,4 @@
-import portrait from "@/assets/saudi-assistant.asset.json";
+import portrait from "@/assets/alinma-robot.asset.json";
 import { cn } from "@/lib/utils";
 export function AssistantAvatar({ className }: { className?: string }) {
   return (

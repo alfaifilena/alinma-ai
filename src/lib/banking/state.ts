@@ -39,6 +39,8 @@ const baseStateSchema = z.object({
       amount: z.number(),
       date: z.string(),
       type: z.string(),
+      source: z.enum(["current", "savings"]).optional(),
+      destination: z.enum(["current", "savings"]).optional(),
     }),
   ),
   bills: z.array(
@@ -71,7 +73,8 @@ const baseStateSchema = z.object({
   pending: z
     .object({
       id: z.string(),
-      kind: z.enum(["transfer", "bill", "save", "protect", "card"]),
+      kind: z.enum(["transfer", "bill", "save", "protect", "card", "internal"]),
+      source: z.enum(["current", "savings"]).optional(),
       amount: z.number(),
       destination: z.string(),
       label: z.string(),

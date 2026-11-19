@@ -251,6 +251,7 @@ function Confirmation() {
     return () => clearInterval(timer);
   }, []);
   const expired = p ? confirmationExpired(p, now) : false;
+  const fromSavings = p?.kind === "protect" || (p?.kind === "internal" && p.source === "savings");
   return (
     <>
       {p && dismissed === p.id && (
@@ -269,13 +270,15 @@ function Confirmation() {
             تأكيد{" "}
             {p?.kind === "card"
               ? "تغيير حالة البطاقة"
-              : p?.kind === "transfer"
-                ? "التحويل"
-                : p?.kind === "bill"
-                  ? "دفع الفاتورة"
-                  : p?.kind === "save"
-                    ? "الادخار"
-                    : "تغطية المستحقات"}
+              : p?.kind === "internal"
+                ? "التحويل بين حساباتي"
+                : p?.kind === "transfer"
+                  ? "التحويل"
+                  : p?.kind === "bill"
+                    ? "دفع الفاتورة"
+                    : p?.kind === "save"
+                      ? "الادخار"
+                      : "تغطية المستحقات"}
           </DialogTitle>
           <DialogDescription>عملية تجريبية فقط. راجعي التفاصيل قبل التأكيد.</DialogDescription>
           {expired && (
@@ -294,11 +297,11 @@ function Confirmation() {
             </div>
             <div className="flex justify-between text-sm">
               <span className="text-muted-foreground">الحساب المحوّل منه</span>
-              <span>{p?.kind === "protect" ? "الادخار" : "الجاري •••• 4000"}</span>
+              <span>{fromSavings ? "حساب الادخار" : "الجاري •••• 4000"}</span>
             </div>
             <div className="flex justify-between text-sm">
               <span className="text-muted-foreground">الرصيد المتاح</span>
-              <span>{money(p?.kind === "protect" ? state.savings : state.balance)} ر.س</span>
+              <span>{money(fromSavings ? state.savings : state.balance)} ر.س</span>
             </div>
             <div className="flex justify-between text-sm">
               <span className="text-muted-foreground">الرسوم التجريبية</span>
