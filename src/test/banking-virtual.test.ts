@@ -10,9 +10,74 @@ const pending = (
   amount: number,
   destination = "b1",
 ) => {
-  s.pending = { id: "operation-1", kind, amount, destination, label: "تجربة" };
+  s.pending = {
+    id: "operation-1",
+    kind,
+    amount,
+    destination,
+    label: "تجربة",
+    createdAt: "2026-11-19T00:00:00.000Z",
+    expiresAt: "2026-11-19T00:05:00.000Z",
+  };
 };
 describe("confirmed fictional banking", () => {
+  it("5000 minus a confirmed 500 transfer is 4500", () => {
+    const s = fresh();
+    s.balance = 5000;
+    pending(s, "transfer", 500);
+    executeVirtual(s, "operation-1", "2026-11-19T00:01:00.000Z");
+    expect(stateSchema.parse(JSON.parse(JSON.stringify(s))).balance).toBe(4500);
+  });
+  it("valid confirmation survives normal navigation time and serialization", () => {
+    const s = fresh();
+    pending(s, "transfer", 500);
+    const restored = stateSchema.parse(JSON.parse(JSON.stringify(s)));
+    executeVirtual(restored, "operation-1", "2026-11-19T00:04:59.999Z");
+    expect(restored.balance).toBe(24080.75);
+  });
+  it("genuine expiry rejects execution without moving money", () => {
+    const s = fresh();
+    pending(s, "transfer", 500);
+    expect(() => executeVirtual(s, "operation-1", "2026-11-19T00:05:00.000Z")).toThrow(
+      "انتهت صلاحية التأكيد",
+    );
+    expect(s.balance).toBe(24580.75);
+    expect(s.transactions).toHaveLength(4);
+  });
+  it("legacy timestamp-less confirmations require regeneration", () => {
+    const s = fresh();
+    pending(s, "transfer", 500);
+    if (s.pending) delete s.pending.expiresAt;
+    expect(() => executeVirtual(s, "operation-1", "2026-11-19")).toThrow("انتهت صلاحية التأكيد");
+  });
+  it("freezes and unfreezes only after confirmation, idempotently", () => {
+    const s = fresh();
+    s.pending = {
+      id: "freeze",
+      kind: "card",
+      amount: 0,
+      destination: "3835",
+      label: "بطاقة",
+      cardFrozen: true,
+      expiresAt: "2026-11-19T00:05:00.000Z",
+    };
+    expect(s.cardFrozen).toBe(false);
+    executeVirtual(s, "freeze", "2026-11-19");
+    expect(s.cardFrozen).toBe(true);
+    expect(executeVirtual(s, "freeze", "2026-11-19")).toBe(false);
+    s.pending = {
+      id: "unfreeze",
+      kind: "card",
+      amount: 0,
+      destination: "3835",
+      label: "بطاقة",
+      cardFrozen: false,
+      expiresAt: "2026-11-19T00:05:00.000Z",
+    };
+    executeVirtual(s, "unfreeze", "2026-11-19");
+    expect(s.cardFrozen).toBe(false);
+    expect(s.balance).toBe(24580.75);
+  });
   it("does not move money before confirmation", () => {
     const s = fresh();
     pending(s, "transfer", 500);

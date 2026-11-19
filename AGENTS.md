@@ -35,6 +35,8 @@ use the editor.
 
 - Keep deterministic financial calculations and the shared product catalog in browser-safe banking modules; model text must never supply authoritative arithmetic.
 - Store synthetic demo state behind a private HTTP-only session cookie and service-scoped storage with revision checks; no browser identity or role is authoritative for actions.
+- Use Secure, SameSite=None, Partitioned HTTP-only demo cookies for embedded previews; mutations require an existing cookie and must never silently create a replacement session.
+- Pending operations have server-generated deadlines; only explicit ID-scoped cancellation deletes them, while modal dismissal preserves them for navigation and renewal.
 - Keep demo startup independent of browser Auth: its functions use the HTTP-only demo cookie, so do not register the generated global bearer attacher until real account-authenticated functions exist.
 - Keep each demo customer's ledger in the same revision-checked session document so debit and recipient credit persist atomically; use browser-safe virtual operation functions for rule tests.
 - Compare catalog products using one customer-selected duration and persist the product selection separately from the financial profile so workflow choices survive refresh.

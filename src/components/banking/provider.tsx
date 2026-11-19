@@ -19,8 +19,11 @@ const BankContext = createContext<{
   refresh: () => Promise<void>;
 } | null>(null);
 export function BankProvider({ children }: { children: ReactNode }) {
-  const { data: state } = useSuspenseQuery(bankOptions);
   const [busy, setBusy] = useState(false);
+  const { data: state } = useSuspenseQuery({
+    ...bankOptions,
+    refetchInterval: busy ? false : bankOptions.refetchInterval,
+  });
   const queryClient = useQueryClient();
   const action = useServerFn(bankingAction);
   const inFlight = useRef(false);
@@ -29,11 +32,13 @@ export function BankProvider({ children }: { children: ReactNode }) {
     inFlight.current = true;
     setBusy(true);
     try {
+      await queryClient.cancelQueries({ queryKey: ["bank-state"] });
       const result = await action({ data: input });
       queryClient.setQueryData(["bank-state"], result);
       return result;
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "تعذر إتمام العملية");
+      await queryClient.invalidateQueries({ queryKey: ["bank-state"] });
       return undefined;
     } finally {
       inFlight.current = false;

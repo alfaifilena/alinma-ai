@@ -1,10 +1,11 @@
-import { getCookie, setCookie } from "@tanstack/react-start/server";
+import { getCookie, setCookie, setResponseHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { initialState, stateSchema, type BankState } from "./state";
 import { assess, profileSchema, safeSavings, shortfalls, validateDebit } from "./engine";
 import { beneficiaries } from "./state";
 import { products } from "./catalog";
 import { executeVirtual, switchAccount } from "./virtual";
+import { CONFIRMATION_TTL_MS, demoCookieOptions } from "./confirmation";
 async function hash(value: string) {
   return Array.from(
     new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value))),
@@ -12,19 +13,18 @@ async function hash(value: string) {
     .map((n) => n.toString(16).padStart(2, "0"))
     .join("");
 }
-export async function getDemoSession() {
+export async function getDemoSession(requireExisting = false) {
+  setResponseHeader("Cache-Control", "private, no-store");
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   let token = getCookie("alinma_demo");
+  if (!token && requireExisting)
+    throw new Error("تعذر الوصول إلى جلسة الحساب. حدّثي الصفحة ثم أعيدي مراجعة العملية.");
   if (!token) {
     token = crypto.randomUUID() + crypto.randomUUID();
-    setCookie("alinma_demo", token, {
-      httpOnly: true,
-      sameSite: "strict",
-      secure: import.meta.env.PROD,
-      path: "/",
-      maxAge: 60 * 60 * 24 * 30,
-    });
   }
+  // Reissue existing tokens too, upgrading earlier Strict cookies without
+  // changing the account identity or deleting any persisted data.
+  setCookie("alinma_demo", token, demoCookieOptions);
   const tokenHash = await hash(token);
   const { data, error } = await supabaseAdmin
     .from("banking_demo_sessions")
@@ -80,6 +80,7 @@ export const actionSchema = z.object({
     "customer",
     "buffer",
     "selection",
+    "renew",
   ]),
   id: z.string().max(100).optional(),
   destination: z.string().max(100).optional(),
@@ -90,7 +91,7 @@ export const actionSchema = z.object({
   role: z.enum(["customer", "employee"]).optional(),
 });
 export async function perform(input: z.infer<typeof actionSchema>) {
-  const session = await getDemoSession();
+  const session = await getDemoSession(true);
   const s = session.state;
   const date = new Date().toISOString();
   const notify = (text: string) => s.notifications.unshift({ id: crypto.randomUUID(), text, date });
@@ -119,6 +120,17 @@ export async function perform(input: z.infer<typeof actionSchema>) {
     notify(`طلبك ${app.id}: ${status}`);
   } else {
     if (session.role !== "customer") throw new Error("انتقلي إلى حساب العميلة لإجراء العمليات");
+    if (input.kind === "renew") {
+      const pending = s.pending;
+      if (!pending || pending.id !== input.id)
+        throw new Error("راجعي العملية من جديد لإنشاء تأكيد صالح");
+      input = {
+        kind: pending.kind === "card" ? "card" : "prepare",
+        operation: pending.kind === "card" ? undefined : pending.kind,
+        amount: pending.amount,
+        destination: pending.destination,
+      };
+    }
     if (input.kind === "prepare") {
       const kind = input.operation;
       if (!kind) throw new Error("حددي نوع العملية");
@@ -153,9 +165,17 @@ export async function perform(input: z.infer<typeof actionSchema>) {
         destination = "current";
         validateDebit(s.savings, amount);
       } else validateDebit(s.balance, amount);
-      s.pending = { id: crypto.randomUUID(), kind, amount, destination, label };
+      s.pending = {
+        id: crypto.randomUUID(),
+        kind,
+        amount,
+        destination,
+        label,
+        createdAt: date,
+        expiresAt: new Date(Date.parse(date) + CONFIRMATION_TTL_MS).toISOString(),
+      };
     }
-    if (input.kind === "cancel") s.pending = null;
+    if (input.kind === "cancel" && s.pending?.id === input.id) s.pending = null;
     if (input.kind === "confirm") {
       if (executeVirtual(s, input.id ?? "", date))
         notify(`اكتملت العملية التجريبية. المرجع ${input.id?.slice(0, 8)}`);
@@ -167,8 +187,16 @@ export async function perform(input: z.infer<typeof actionSchema>) {
       s.profile = input.profile;
     }
     if (input.kind === "card") {
-      s.cardFrozen = !s.cardFrozen;
-      notify(s.cardFrozen ? "تم إيقاف البطاقة مؤقتًا" : "تم تفعيل البطاقة");
+      s.pending = {
+        id: crypto.randomUUID(),
+        kind: "card",
+        amount: 0,
+        destination: "3835",
+        label: s.cardFrozen ? "إعادة تفعيل البطاقة •••• 3835" : "إيقاف البطاقة مؤقتًا •••• 3835",
+        cardFrozen: !s.cardFrozen,
+        createdAt: date,
+        expiresAt: new Date(Date.parse(date) + CONFIRMATION_TTL_MS).toISOString(),
+      };
     }
     if (input.kind === "profile" && input.profile) s.profile = input.profile;
     if (input.kind === "buffer") s.buffer = z.number().min(0).max(100000).parse(input.amount);

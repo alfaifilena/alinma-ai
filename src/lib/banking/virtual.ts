@@ -1,5 +1,6 @@
 import { accountSchema, initialState, type BankState } from "./state";
 import { validateDebit } from "./engine";
+import { confirmationExpired } from "./confirmation";
 
 export function demoAccount(id: string) {
   const account = accountSchema.parse(structuredClone(initialState));
@@ -30,6 +31,19 @@ export function executeVirtual(s: BankState, id: string, date: string) {
   if (s.executed.includes(id)) return false;
   const p = s.pending;
   if (!p || p.id !== id) throw new Error("انتهت صلاحية التأكيد");
+  if (confirmationExpired(p, Date.parse(date))) throw new Error("انتهت صلاحية التأكيد");
+  if (p.kind === "card") {
+    if (p.cardFrozen === undefined) throw new Error("يرجى تجديد تأكيد البطاقة");
+    s.cardFrozen = p.cardFrozen;
+    s.executed.push(p.id);
+    s.pending = null;
+    s.notifications.unshift({
+      id: p.id,
+      text: s.cardFrozen ? "تم إيقاف البطاقة مؤقتًا" : "تم تفعيل البطاقة",
+      date,
+    });
+    return true;
+  }
   const source = p.kind === "protect" ? s.savings : s.balance;
   const remaining = validateDebit(source, p.amount);
   if (p.kind === "transfer" && p.destination === `demo-${s.customer}`)

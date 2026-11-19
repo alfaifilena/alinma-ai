@@ -71,10 +71,13 @@ const baseStateSchema = z.object({
   pending: z
     .object({
       id: z.string(),
-      kind: z.enum(["transfer", "bill", "save", "protect"]),
+      kind: z.enum(["transfer", "bill", "save", "protect", "card"]),
       amount: z.number(),
       destination: z.string(),
       label: z.string(),
+      createdAt: z.string().optional(),
+      expiresAt: z.string().optional(),
+      cardFrozen: z.boolean().optional(),
     })
     .nullable(),
   executed: z.array(z.string()),

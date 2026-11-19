@@ -19,7 +19,8 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { useState, type ReactNode } from "react";
+import { useState, useEffect, type ReactNode } from "react";
+import { confirmationExpired } from "@/lib/banking/confirmation";
 import { useBank } from "./provider";
 import { AssistantAvatar } from "./assistant-avatar";
 import { money } from "@/lib/banking/engine";
@@ -243,26 +244,45 @@ function Confirmation() {
   const { state, act, busy } = useBank();
   const p = state.pending;
   const [receipt, setReceipt] = useState("");
+  const [dismissed, setDismissed] = useState("");
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const expired = p ? confirmationExpired(p, now) : false;
   return (
     <>
+      {p && dismissed === p.id && (
+        <Button onClick={() => setDismissed("")} className="fixed bottom-24 right-6 z-40">
+          متابعة تأكيد العملية
+        </Button>
+      )}
       <Dialog
-        open={!!p}
+        open={!!p && dismissed !== p.id}
         onOpenChange={(open) => {
-          if (!open) act({ kind: "cancel" });
+          if (!open && p && !busy) setDismissed(p.id);
         }}
       >
         <DialogContent dir="rtl">
           <DialogTitle>
             تأكيد{" "}
-            {p?.kind === "transfer"
-              ? "التحويل"
-              : p?.kind === "bill"
-                ? "دفع الفاتورة"
-                : p?.kind === "save"
-                  ? "الادخار"
-                  : "تغطية المستحقات"}
+            {p?.kind === "card"
+              ? "تغيير حالة البطاقة"
+              : p?.kind === "transfer"
+                ? "التحويل"
+                : p?.kind === "bill"
+                  ? "دفع الفاتورة"
+                  : p?.kind === "save"
+                    ? "الادخار"
+                    : "تغطية المستحقات"}
           </DialogTitle>
           <DialogDescription>عملية تجريبية فقط. راجعي التفاصيل قبل التأكيد.</DialogDescription>
+          {expired && (
+            <p role="alert" className="text-sm text-destructive">
+              انتهت صلاحية التأكيد. جدّدي التأكيد لمراجعة العملية نفسها دون بدء المحادثة من جديد.
+            </p>
+          )}
           <div className="space-y-4 py-3">
             <div className="flex justify-between gap-4 text-sm">
               <span className="text-muted-foreground">الوجهة</span>
@@ -286,16 +306,32 @@ function Confirmation() {
             </div>
           </div>
           <Button
-            disabled={busy}
+            disabled={busy || expired}
             onClick={async () => {
               if (!p) return;
               const result = await act({ kind: "confirm", id: p.id });
-              if (result) setReceipt(p.id);
+              if (result?.executed.includes(p.id)) setReceipt(p.id);
             }}
           >
             {busy ? "جارٍ التنفيذ…" : "تأكيد العملية"}
           </Button>
-          <Button variant="outline" onClick={() => act({ kind: "cancel" })}>
+          {expired && (
+            <Button
+              disabled={busy}
+              onClick={() => {
+                if (p) act({ kind: "renew", id: p.id });
+              }}
+            >
+              تجديد التأكيد
+            </Button>
+          )}
+          <Button
+            disabled={busy}
+            variant="outline"
+            onClick={() => {
+              if (p) act({ kind: "cancel", id: p.id });
+            }}
+          >
             إلغاء
           </Button>
         </DialogContent>

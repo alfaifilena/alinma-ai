@@ -1,5 +1,8 @@
 # Alinma Smart AI
 
+- [x] Repair embedded-preview session persistence, confirmation validity and stale cancellation
+- [x] Verify expiry renewal, duplicate safeguards and restored banking/financing flows
+
 - [x] Persist confirmed virtual operations across demo accounts with duplicate and balance safeguards
 - [x] Save financing submissions and show reference, confirmation and employee review
 - [x] Compare products at a fixed duration and persist selected option
