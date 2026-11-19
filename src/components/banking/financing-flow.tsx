@@ -28,7 +28,7 @@ export function FinancingFlowProvider({
   children: ReactNode;
   customer: string;
   profile: FinancialProfile;
-  productId?: string;
+  productId?: string | undefined;
 }) {
   const [draft, setDraft] = useState(() => initialDraft(profile, productId));
   const [ready, setReady] = useState(false);

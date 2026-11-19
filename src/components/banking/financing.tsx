@@ -378,11 +378,6 @@ export function Assessment({ product }: { product?: Product }) {
                       value={draft.property}
                       onChange={(e) => change({ property: e.target.value })}
                     />
-                    {errors[`expenses.${key}`] && (
-                      <span className="mt-1 block text-xs text-destructive">
-                        {errors[`expenses.${key}`]}
-                      </span>
-                    )}
                   </label>
                 </>
               )}
@@ -411,7 +406,7 @@ export function Assessment({ product }: { product?: Product }) {
         {Object.keys(errors).length > 0 && (
           <div role="alert" className="mb-4 text-sm leading-7 text-destructive">
             أكملي الحقول غير الصحيحة قبل حساب خيارات التمويل.
-            {errors.contract && <p>{errors.contract}</p>}
+            {errors["contract"] && <p>{errors["contract"]}</p>}
           </div>
         )}
         <Button type="submit" size="lg" className="w-full" disabled={busy || !ready}>

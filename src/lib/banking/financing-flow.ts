@@ -25,7 +25,7 @@ export function financingErrors(draft: FinancingDraft, product: Product) {
     draft.profile.requestedInstallment == null ||
     !Number.isFinite(draft.profile.requestedInstallment)
   ) {
-    errors.requestedInstallment = "أدخلي القسط الشهري المطلوب؛ يمكن إدخال صفر.";
+    errors["requestedInstallment"] = "أدخلي القسط الشهري المطلوب؛ يمكن إدخال صفر.";
   }
   for (const [key] of expenseFields) {
     const value = draft.profile.expenses[key];
@@ -35,9 +35,9 @@ export function financingErrors(draft: FinancingDraft, product: Product) {
   }
   const limits = durationLimits(product);
   if (limits && (draft.profile.months < limits.min || draft.profile.months > limits.max)) {
-    errors.months = `اختاري مدة بين ${limits.min} و${limits.max} شهرًا.`;
+    errors["months"] = `اختاري مدة بين ${limits.min} و${limits.max} شهرًا.`;
   }
-  if (product.existing && !draft.contract.trim()) errors.contract = "أدخلي تفاصيل العقد القائم.";
+  if (product.existing && !draft.contract.trim()) errors["contract"] = "أدخلي تفاصيل العقد القائم.";
   return errors;
 }
 
