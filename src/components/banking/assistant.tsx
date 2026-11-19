@@ -16,7 +16,6 @@ import {
   PromptInputSubmit,
 } from "@/components/ai-elements/prompt-input";
 import { Shimmer } from "@/components/ai-elements/shimmer";
-import { AssistantAvatar } from "./assistant-avatar";
 import { useBank } from "./provider";
 import { Heading } from "./shell";
 import { beneficiaries, type BankMessage } from "@/lib/banking/state";
@@ -162,18 +161,11 @@ export function Assistant() {
   return (
     <>
       <Heading title="المساعد الذكي" subtitle="نسمعك، نفهم احتياجك، ونخلي خطواتك المالية أوضح." />
-      <div className="mb-4 flex items-center gap-3">
-        <AssistantAvatar className="h-11 w-11" />
-        <span className="font-medium">المساعد الذكي</span>
-      </div>
       <div className="chat-layout">
         <Conversation>
           <ConversationContent className="gap-6 px-1">
             {messages.length === 0 && (
               <div className="py-8 text-center">
-                <div className="agent-emblem mx-auto mb-5 !border-primary text-primary">
-                  <AssistantAvatar className="h-14 w-14" />
-                </div>
                 <h3 className="text-2xl font-medium">
                   أهلًا {state.name.split(" ")[0]}، كيف أقدر أساعدك؟
                 </h3>
@@ -195,7 +187,6 @@ export function Assistant() {
             )}
             {messages.map((m) => (
               <Message from={m.role} key={m.id}>
-                {m.role === "assistant" && <AssistantAvatar />}
                 <MessageContent>
                   {m.parts.map((p, i) => (
                     <MessageResponse key={i}>{p.text}</MessageResponse>

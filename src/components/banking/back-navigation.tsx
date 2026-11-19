@@ -1,11 +1,12 @@
-import { Link, useLocation, useRouter } from "@tanstack/react-router";
-import { ArrowLeft } from "lucide-react";
+import { Link, useHydrated, useLocation, useRouter } from "@tanstack/react-router";
+import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { hasPreviousAppPage, parentPage } from "@/lib/banking/back-navigation";
 
 export function BackArrow({ onBack }: { onBack?: () => void }) {
   const router = useRouter();
   const location = useLocation();
+  const hydrated = useHydrated();
   const buttonProps = {
     variant: "ghost",
     size: "icon",
@@ -14,19 +15,19 @@ export function BackArrow({ onBack }: { onBack?: () => void }) {
     title: "رجوع",
   } as const;
 
-  if (onBack || hasPreviousAppPage(location.state.__TSR_index)) {
+  if (onBack || (hydrated && hasPreviousAppPage(location.state.__TSR_index))) {
     return (
       <Button {...buttonProps} type="button" onClick={() => {
         if (onBack) onBack();
         else router.history.back();
       }}>
-        <ArrowLeft aria-hidden="true" />
+        <ArrowRight aria-hidden="true" />
       </Button>
     );
   }
   return (
     <Button {...buttonProps} asChild>
-      <Link {...parentPage(location.pathname)}><ArrowLeft aria-hidden="true" /></Link>
+      <Link {...parentPage(location.pathname)}><ArrowRight aria-hidden="true" /></Link>
     </Button>
   );
 }

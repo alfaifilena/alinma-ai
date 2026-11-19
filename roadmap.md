@@ -1,5 +1,9 @@
 # Alinma Smart AI
 
+- [x] Add persistent shared light/dark theme and readable dark banking colors
+- [x] Correct RTL back arrows and remove assistant access outside the circular launcher
+- [x] Verify both themes, refresh, financing state preservation and mobile layout
+
 - [x] Add shared secondary-page back arrows and financing confirmation arrows with safe parent fallbacks
 - [x] Verify history, direct-entry fallback, preserved financing inputs and selection on desktop and mobile
 

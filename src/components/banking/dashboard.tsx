@@ -21,7 +21,6 @@ import { useState } from "react";
 import { useBank } from "./provider";
 import { Heading, SectionTitle } from "./shell";
 import { money } from "@/lib/banking/engine";
-import { AssistantAvatar } from "./assistant-avatar";
 import villa from "@/assets/alinma-villa.asset.json";
 export function BankCard() {
   const { state } = useBank();
@@ -132,7 +131,6 @@ export function Dashboard() {
                 { name: "تحويل", to: "/transfers", icon: ArrowLeftRight },
                 { name: "دفع الفواتير", to: "/payments", icon: ReceiptText },
                 { name: "التمويل", to: "/financing", icon: Landmark },
-                { name: "المساعد الذكي", to: "/assistant", icon: AssistantAvatar },
               ].map((q) => (
                 <div className="quick-action" key={q.to}>
                   <Button asChild className="quick-icon" size="icon">
@@ -194,28 +192,6 @@ export function Dashboard() {
           </section>
         </div>
         <div className="space-y-6">
-          <section className="panel assistant-panel">
-            <div className="mb-3 flex items-center gap-12 justify-between">
-              <div className="agent-emblem">
-                <AssistantAvatar className="h-12 w-12" />
-              </div>
-              <span className="rounded-full border border-primary-foreground/20 px-2 py-1 text-[9px]">
-                مساعدك المالي
-              </span>
-            </div>
-            <h3 className="mb-2 text-lg font-medium">خطوة أذكى لأموالك</h3>
-            <p>
-              اسألي، خططي، وأنجزي معاملاتك.
-              <br />
-              مساعدك هنا، في كل خطوة.
-            </p>
-            <Button asChild variant="cream" className="mt-5 w-full" size="sm">
-              <Link to="/assistant">
-                تحدثي مع المساعد
-                <ArrowUpLeft />
-              </Link>
-            </Button>
-          </section>
           <section className="panel">
             <SectionTitle title="بطاقاتي" to="/cards" />
             <BankCard />

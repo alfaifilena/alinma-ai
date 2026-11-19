@@ -25,9 +25,9 @@ import { useBank } from "./provider";
 import { AssistantAvatar } from "./assistant-avatar";
 import { money } from "@/lib/banking/engine";
 import { BackArrow } from "./back-navigation";
+import { ThemeToggle } from "./theme-toggle";
 export const navigation = [
   { to: "/", name: "الرئيسية", icon: Home },
-  { to: "/assistant", name: "المساعد الذكي", icon: AssistantAvatar },
   { to: "/transfers", name: "التحويلات", icon: ArrowLeftRight },
   { to: "/payments", name: "المدفوعات", icon: ReceiptText },
   { to: "/cards", name: "البطاقات", icon: CreditCard },
@@ -78,7 +78,6 @@ export function BankingShell({ children }: { children: ReactNode }) {
               <Link to={n.to}>
                 <n.icon />
                 {n.name}
-                {n.to === "/assistant" && <span className="mr-auto text-[9px] text-coral">AI</span>}
               </Link>
             </Button>
           ))}
@@ -123,6 +122,7 @@ export function BankingShell({ children }: { children: ReactNode }) {
             </div>
           </div>
           <div className="flex items-center gap-2">
+            <ThemeToggle />
             <Button
               variant="outline"
               size="sm"
@@ -159,7 +159,7 @@ export function BankingShell({ children }: { children: ReactNode }) {
         </main>
       </div>
       <nav className="bottom-nav">
-        {[navigation[0], navigation[2], navigation[3], navigation[5], navigation[1]].map((n) => (
+        {navigation.filter((n) => ["/", "/transfers", "/payments", "/financing"].includes(n.to)).map((n) => (
           <Link key={n.to} to={n.to} data-active={path === n.to}>
             <n.icon />
             {n.name}
@@ -185,7 +185,7 @@ export function BankingShell({ children }: { children: ReactNode }) {
             ))}
         </DialogContent>
       </Dialog>
-      {path !== "/assistant" && (
+      {(
         <Button
           asChild
           variant="ghost"

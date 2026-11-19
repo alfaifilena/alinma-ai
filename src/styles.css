@@ -73,6 +73,9 @@
 }
 
 :root {
+  color-scheme: light;
+  --bank-card-start: oklch(0.29 0.052 217);
+  --bank-card-end: oklch(0.4 0.065 216);
   --radius: 0.5rem;
   --background: oklch(0.987 0.005 65);
   --foreground: oklch(0.32 0.038 211);
@@ -118,25 +121,32 @@
 }
 
 .dark {
-  --background: oklch(0.129 0.042 264.695);
-  --foreground: oklch(0.984 0.003 247.858);
-  --card: oklch(0.208 0.042 265.755);
+  color-scheme: dark;
+  --background: oklch(0.22 0.028 218);
+  --foreground: oklch(0.94 0.009 180);
+  --card: oklch(0.27 0.032 218);
   --card-foreground: oklch(0.984 0.003 247.858);
-  --popover: oklch(0.208 0.042 265.755);
+  --popover: oklch(0.27 0.032 218);
   --popover-foreground: oklch(0.984 0.003 247.858);
-  --primary: oklch(0.929 0.013 255.508);
-  --primary-foreground: oklch(0.208 0.042 265.755);
-  --secondary: oklch(0.279 0.041 260.031);
+  --primary: oklch(0.8 0.085 180);
+  --primary-foreground: oklch(0.22 0.028 218);
+  --secondary: oklch(0.33 0.032 218);
   --secondary-foreground: oklch(0.984 0.003 247.858);
-  --muted: oklch(0.279 0.041 260.031);
-  --muted-foreground: oklch(0.704 0.04 256.788);
-  --accent: oklch(0.279 0.041 260.031);
+  --muted: oklch(0.31 0.03 218);
+  --muted-foreground: oklch(0.76 0.018 205);
+  --accent: oklch(0.34 0.035 218);
   --accent-foreground: oklch(0.984 0.003 247.858);
   --destructive: oklch(0.704 0.191 22.216);
   --destructive-foreground: oklch(0.984 0.003 247.858);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.551 0.027 264.364);
+  --border: oklch(0.4 0.024 218);
+  --input: oklch(0.48 0.026 218);
+  --ring: oklch(0.8 0.085 180);
+  --cream: oklch(0.3 0.028 210);
+  --coral: oklch(0.8 0.09 32);
+  --success: oklch(0.78 0.12 167);
+  --warning: oklch(0.83 0.12 75);
+  --overlay: oklch(0.17 0.027 218 / 75%);
+  --shadow-bank: 0 6px 24px oklch(0.15 0.024 218 / 24%);
   --chart-1: oklch(0.488 0.243 264.376);
   --chart-2: oklch(0.696 0.17 162.48);
   --chart-3: oklch(0.769 0.188 70.08);
@@ -363,7 +373,7 @@
 }
 .quick-actions {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 12px;
   margin: 23px 0;
 }
@@ -485,8 +495,8 @@
   max-width: 320px;
   width: 100%;
   margin: 0 auto;
-  background: linear-gradient(115deg, var(--primary), oklch(0.4 0.065 216));
-  color: var(--primary-foreground);
+  background: linear-gradient(115deg, var(--bank-card-start), var(--bank-card-end));
+  color: var(--on-photo);
   border-radius: 12px;
   padding: 21px;
   position: relative;

@@ -47,5 +47,6 @@ use the editor.
 - Render banking pages through the root provider and shared shell; route layouts must render Outlet so financing detail pages remain reachable.
 - Keep financing intake drafts customer-scoped in a shared browser provider, separate from the confirmed server profile; edit invalidates results and selection, and only validated intake opens the results route, preserving reference calculations and employee submission actions.
 - Render secondary-page back arrows in the shared shell, using positive router history indexes or typed parent links; confirmation arrows only dismiss their view so navigation never mutates banking state.
+- Apply the shared theme through the document dark class with browser preference storage read after hydration; semantic global tokens theme all banking pages without changing customer state.
 
 <!-- AGENT-MEMORY:END -->
