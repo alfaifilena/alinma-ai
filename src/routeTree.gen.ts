@@ -24,6 +24,7 @@ import { Route as TransactionsRouteImport } from './routes/transactions'
 import { Route as TransfersRouteImport } from './routes/transfers'
 import { Route as UpcomingRouteImport } from './routes/upcoming'
 import { Route as FinancingIndexRouteImport } from './routes/financing.index'
+import { Route as FinancingResultsRouteImport } from './routes/financing.results'
 import { Route as ApiPublicBankingChatRouteImport } from './routes/api/public/banking-chat'
 import { Route as FinancingCategoryCategoryIdRouteImport } from './routes/financing.category.$categoryId'
 import { Route as FinancingProductProductIdRouteImport } from './routes/financing.product.$productId'
@@ -103,6 +104,11 @@ const FinancingIndexRoute = FinancingIndexRouteImport.update({
   path: '/',
   getParentRoute: () => FinancingRoute,
 } as any)
+const FinancingResultsRoute = FinancingResultsRouteImport.update({
+  id: '/results',
+  path: '/results',
+  getParentRoute: () => FinancingRoute,
+} as any)
 const ApiPublicBankingChatRoute = ApiPublicBankingChatRouteImport.update({
   id: '/api/public/banking-chat',
   path: '/api/public/banking-chat',
@@ -136,6 +142,7 @@ export interface FileRoutesByFullPath {
   '/transactions': typeof TransactionsRoute
   '/transfers': typeof TransfersRoute
   '/upcoming': typeof UpcomingRoute
+  '/financing/results': typeof FinancingResultsRoute
   '/financing/': typeof FinancingIndexRoute
   '/api/public/banking-chat': typeof ApiPublicBankingChatRoute
   '/financing/category/$categoryId': typeof FinancingCategoryCategoryIdRoute
@@ -155,6 +162,7 @@ export interface FileRoutesByTo {
   '/transactions': typeof TransactionsRoute
   '/transfers': typeof TransfersRoute
   '/upcoming': typeof UpcomingRoute
+  '/financing/results': typeof FinancingResultsRoute
   '/financing': typeof FinancingIndexRoute
   '/api/public/banking-chat': typeof ApiPublicBankingChatRoute
   '/financing/category/$categoryId': typeof FinancingCategoryCategoryIdRoute
@@ -176,6 +184,7 @@ export interface FileRoutesById {
   '/transactions': typeof TransactionsRoute
   '/transfers': typeof TransfersRoute
   '/upcoming': typeof UpcomingRoute
+  '/financing/results': typeof FinancingResultsRoute
   '/financing/': typeof FinancingIndexRoute
   '/api/public/banking-chat': typeof ApiPublicBankingChatRoute
   '/financing/category/$categoryId': typeof FinancingCategoryCategoryIdRoute
@@ -198,6 +207,7 @@ export interface FileRouteTypes {
     | '/transactions'
     | '/transfers'
     | '/upcoming'
+    | '/financing/results'
     | '/financing/'
     | '/api/public/banking-chat'
     | '/financing/category/$categoryId'
@@ -217,6 +227,7 @@ export interface FileRouteTypes {
     | '/transactions'
     | '/transfers'
     | '/upcoming'
+    | '/financing/results'
     | '/financing'
     | '/api/public/banking-chat'
     | '/financing/category/$categoryId'
@@ -237,6 +248,7 @@ export interface FileRouteTypes {
     | '/transactions'
     | '/transfers'
     | '/upcoming'
+    | '/financing/results'
     | '/financing/'
     | '/api/public/banking-chat'
     | '/financing/category/$categoryId'
@@ -368,6 +380,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FinancingIndexRouteImport
       parentRoute: typeof FinancingRoute
     }
+    '/financing/results': {
+      id: '/financing/results'
+      path: '/results'
+      fullPath: '/financing/results'
+      preLoaderRoute: typeof FinancingResultsRouteImport
+      parentRoute: typeof FinancingRoute
+    }
     '/api/public/banking-chat': {
       id: '/api/public/banking-chat'
       path: '/api/public/banking-chat'
@@ -393,12 +412,14 @@ declare module '@tanstack/react-router' {
 }
 
 interface FinancingRouteChildren {
+  FinancingResultsRoute: typeof FinancingResultsRoute
   FinancingIndexRoute: typeof FinancingIndexRoute
   FinancingCategoryCategoryIdRoute: typeof FinancingCategoryCategoryIdRoute
   FinancingProductProductIdRoute: typeof FinancingProductProductIdRoute
 }
 
 const FinancingRouteChildren: FinancingRouteChildren = {
+  FinancingResultsRoute: FinancingResultsRoute,
   FinancingIndexRoute: FinancingIndexRoute,
   FinancingCategoryCategoryIdRoute: FinancingCategoryCategoryIdRoute,
   FinancingProductProductIdRoute: FinancingProductProductIdRoute,

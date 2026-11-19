@@ -1,5 +1,9 @@
 # Alinma Smart AI
 
+- [x] Separate financing input and results routes with preserved customer drafts and clear validation
+- [x] Carry the selected recalculated scenario into confirmation and employee review
+- [x] Verify editing, recalculation, selection, submission and mobile layout
+
 - [x] Replace product comparisons with three supported duration scenarios for the same product
 - [x] Persist the chosen duration and installment into the application and existing employee report
 - [x] Test duration limits, reference amortization, selection, refresh and employee readback

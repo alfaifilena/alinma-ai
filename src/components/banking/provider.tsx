@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { getBankState, bankingAction } from "@/lib/banking/banking.functions";
 import type { z } from "zod";
 import type { actionSchema } from "@/lib/banking/service.server";
+import { FinancingFlowProvider } from "./financing-flow";
 export const bankOptions = {
   queryKey: ["bank-state"],
   queryFn: () => getBankState(),
@@ -56,7 +57,14 @@ export function BankProvider({ children }: { children: ReactNode }) {
         },
       }}
     >
-      {children}
+      <FinancingFlowProvider
+        key={state.customer}
+        customer={state.customer}
+        profile={state.profile}
+        productId={state.selectedProduct}
+      >
+        {children}
+      </FinancingFlowProvider>
     </BankContext.Provider>
   );
 }

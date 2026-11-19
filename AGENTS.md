@@ -45,5 +45,6 @@ use the editor.
 - Demo role selection authorizes only synthetic hackathon actions and is never production bank employee authentication.
 - Use Gateway Responses streaming for the single account-backed assistant conversation, with read-only tools and separate visual confirmations for money movement.
 - Render banking pages through the root provider and shared shell; route layouts must render Outlet so financing detail pages remain reachable.
+- Keep financing intake drafts customer-scoped in a shared browser provider, separate from the confirmed server profile; edit invalidates results and selection, and only validated intake opens the results route, preserving reference calculations and employee submission actions.
 
 <!-- AGENT-MEMORY:END -->

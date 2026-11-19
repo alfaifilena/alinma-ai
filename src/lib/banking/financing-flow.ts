@@ -1,0 +1,49 @@
+import { expenseFields, profileSchema, type FinancialProfile } from "./engine";
+import { durationLimits } from "./scenarios";
+import type { Product } from "./catalog";
+
+export type FinancingDraft = {
+  profile: FinancialProfile;
+  productId: string;
+  purpose: string;
+  contract: string;
+  land: boolean;
+  property: string;
+  calculated: boolean;
+  chosenMonths: number | null;
+};
+
+export function financingErrors(draft: FinancingDraft, product: Product) {
+  const errors: Record<string, string> = {};
+  const parsed = profileSchema.safeParse(draft.profile);
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues) {
+      errors[issue.path.join(".")] = "أدخلي قيمة صحيحة ضمن النطاق المسموح.";
+    }
+  }
+  if (
+    draft.profile.requestedInstallment == null ||
+    !Number.isFinite(draft.profile.requestedInstallment)
+  ) {
+    errors.requestedInstallment = "أدخلي القسط الشهري المطلوب؛ يمكن إدخال صفر.";
+  }
+  for (const [key] of expenseFields) {
+    const value = draft.profile.expenses[key];
+    if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
+      errors[`expenses.${key}`] = "أدخلي المصروف الشهري؛ يمكن إدخال صفر.";
+    }
+  }
+  const limits = durationLimits(product);
+  if (limits && (draft.profile.months < limits.min || draft.profile.months > limits.max)) {
+    errors.months = `اختاري مدة بين ${limits.min} و${limits.max} شهرًا.`;
+  }
+  if (product.existing && !draft.contract.trim()) errors.contract = "أدخلي تفاصيل العقد القائم.";
+  return errors;
+}
+
+export function editFinancingDraft(
+  draft: FinancingDraft,
+  change: Partial<FinancingDraft>,
+): FinancingDraft {
+  return { ...draft, ...change, calculated: false, chosenMonths: null };
+}
