@@ -88,7 +88,7 @@
   --secondary: oklch(0.95 0.018 58);
   --secondary-foreground: oklch(0.32 0.038 211);
   --muted: oklch(0.962 0.006 210);
-  --muted-foreground: oklch(0.55 0.025 211);
+  --muted-foreground: oklch(0.44 0.025 211);
   --accent: oklch(0.95 0.018 58);
   --accent-foreground: oklch(0.29 0.052 217);
   --destructive: oklch(0.577 0.245 27.325);
@@ -97,11 +97,11 @@
   --input: oklch(0.9 0.014 210);
   --ring: oklch(0.55 0.065 217);
   --cream: oklch(0.962 0.027 56);
-  --coral: oklch(0.72 0.095 32);
-  --success: oklch(0.52 0.105 167);
-  --warning: oklch(0.67 0.135 75);
+  --coral: oklch(0.48 0.095 32);
+  --success: oklch(0.43 0.09 167);
+  --warning: oklch(0.45 0.09 75);
   --on-photo: oklch(1 0 0);
-  --photo-shade: oklch(0.2 0.03 211 / 70%);
+  --photo-shade: oklch(0.2 0.03 211 / 90%);
   --overlay: oklch(0.2 0.03 211 / 50%);
   --shadow-bank: 0 6px 24px oklch(0.29 0.052 217 / 4%);
   --font-sans: "IBM Plex Sans Arabic", sans-serif;
@@ -172,6 +172,9 @@
     color: var(--color-foreground);
     font-family: var(--font-sans);
     letter-spacing: 0;
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 1.8;
   }
 }
 
@@ -820,6 +823,86 @@
   .metric strong {
     font-size: 20px;
   }
+}
+/* Shared Arabic typography: applies to every banking page and portal dialog. */
+:is(.bank-shell, [role="dialog"], [data-sonner-toaster]) {
+  --type-body: 16px;
+  --type-secondary: 14px;
+  --type-control: 15px;
+  font-weight: 500;
+  line-height: 1.8;
+}
+:is(.bank-shell, [role="dialog"], [data-sonner-toaster]) :is(p, span, small, label, li, td, th, summary, a, button, input, textarea, select, div[class*="text-"]) {
+  font-size: max(var(--type-secondary), 1em);
+  font-weight: 500;
+  line-height: 1.8;
+}
+:is(.bank-shell, [role="dialog"], [data-sonner-toaster]) :is(.text-xs, [class*="text-[8px]"], [class*="text-[9px]"], [class*="text-[10px]"], [class*="text-[11px]"]) {
+  font-size: var(--type-secondary);
+}
+:is(.bank-shell, [role="dialog"], [data-sonner-toaster]) :is(.font-normal, .font-light, .font-medium) { font-weight: 500; }
+:is(.bank-shell, [role="dialog"], [data-sonner-toaster]) :is(h1, h2) {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+:is(.bank-shell, [role="dialog"]) h3 { font-weight: 600; line-height: 1.7; }
+:is(.bank-shell, [role="dialog"]) :is(strong, .balance, .metric strong, .transaction-amount) { font-weight: 700; }
+:is(.bank-shell, [role="dialog"]) :is(button, a.inline-flex, .field-label, input, textarea, select) {
+  font-size: var(--type-control);
+  line-height: 1.8;
+}
+:is(.bank-shell, [role="dialog"]) :is(input, textarea)::placeholder { color: var(--muted-foreground); opacity: 1; }
+:is(.bank-shell, [role="dialog"]) :is(.opacity-70, .opacity-80) { opacity: 1; }
+.page-heading p { font-size: var(--type-body); }
+.nav-item { height: auto; min-height: 48px; padding-block: 10px; white-space: normal; }
+.sidebar-menu { margin-top: 24px; gap: 3px; }
+.bank-sidebar { overflow-y: auto; }
+.bank-header { height: auto; min-height: 87px; padding-block: 12px; gap: 12px; }
+.brand small, .demo-note, .subtle-label, .transaction small, .metric p { font-size: var(--type-secondary); }
+.brand h1 { font-size: 23px; }
+.field { height: 48px; color: var(--foreground); }
+.form-grid { row-gap: 22px; }
+.transaction { flex-wrap: wrap; }
+.transaction > div:not(.transaction-icon) { flex: 1; min-width: 120px; }
+.transaction-amount { margin-inline-start: auto; font-size: 16px; }
+.bank-card { aspect-ratio: auto; min-height: 245px; }
+.bank-card :is(span, div) { font-size: var(--type-secondary); line-height: 1.6; }
+.bank-shell span.balance { font-size: 36px; font-weight: 700; }
+:is(.bank-shell, [role="dialog"]) .text-lg.text-lg { font-size: 18px; }
+:is(.bank-shell, [role="dialog"]) .text-xl.text-xl { font-size: 20px; }
+:is(.bank-shell, [role="dialog"]) .text-2xl.text-2xl { font-size: 24px; font-weight: 700; }
+:is(.bank-shell, [role="dialog"]) .text-3xl.text-3xl { font-size: 30px; font-weight: 700; }
+.balance .currency { font-size: 16px; }
+.finance-banner { height: auto; min-height: 300px; }
+.finance-banner img { position: absolute; inset: 0; }
+.finance-banner::after { background: var(--photo-shade); }
+.banner-content { position: relative; top: auto; right: auto; padding: 24px; width: 100%; }
+.banner-content p { max-width: none; font-size: 16px; }
+.banner-content .banner-kicker { font-size: 14px; }
+[role="dialog"] { max-height: 90dvh; overflow-y: auto; }
+.bank-table :is(th, td) { font-size: 15px; }
+.chat-layout { height: auto; min-height: 600px; }
+.chat-composer { position: sticky; bottom: 90px; }
+.bottom-nav a { font-size: 14px; font-weight: 500; }
+@media (max-width: 640px) {
+  .bank-header { padding-inline: 16px; min-height: 88px; }
+  .bank-header > div:first-child { gap: 8px; min-width: 0; }
+  .bank-header > div:last-child { gap: 2px; flex-shrink: 0; }
+  :is(.bank-shell, [role="dialog"]) :is(h1, h2) { font-size: 24px; }
+  .page-heading { align-items: flex-start; flex-wrap: wrap; }
+  .brand h1 { font-size: 23px; }
+  .form-grid { grid-template-columns: minmax(0, 1fr); }
+  .bottom-nav { height: 80px; }
+  .bottom-nav a { padding-inline: 6px; font-size: 14px; }
+  .assistant-float { bottom: 108px; }
+  .bank-shell span.balance { font-size: 32px; }
+  .bank-card { max-width: 100%; }
+  .chat-layout { min-height: 520px; }
+  .page-body { padding-bottom: 115px; }
+  #financing-options .panel { min-width: 0; }
+  .banner-content { padding: 22px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *,

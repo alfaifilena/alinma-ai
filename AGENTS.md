@@ -48,5 +48,6 @@ use the editor.
 - Keep financing intake drafts customer-scoped in a shared browser provider, separate from the confirmed server profile; edit invalidates results and selection, and only validated intake opens the results route, preserving reference calculations and employee submission actions.
 - Render secondary-page back arrows in the shared shell, using positive router history indexes or typed parent links; confirmation arrows only dismiss their view so navigation never mutates banking state.
 - Apply the shared theme through the document dark class with browser preference storage read after hydration; semantic global tokens theme all banking pages without changing customer state.
+- Keep global Arabic readability rules scoped to the banking shell and portal dialogs in the shared stylesheet; adapt fixed-height surfaces and controls to readable text rather than shrinking labels.
 
 <!-- AGENT-MEMORY:END -->

@@ -1,5 +1,8 @@
 # Alinma Smart AI
 
+- [x] Apply shared readable Arabic typography, contrast, controls and layout spacing globally
+- [x] Review every banking route in light/dark at mobile/desktop sizes, including filled results and dialogs
+
 - [x] Add persistent shared light/dark theme and readable dark banking colors
 - [x] Correct RTL back arrows and remove assistant access outside the circular launcher
 - [x] Verify both themes, refresh, financing state preservation and mobile layout
