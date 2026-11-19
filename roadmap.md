@@ -11,5 +11,6 @@
 - Production account login and cross-device access are not implemented; demo identity is bound to this browser's private cookie.
 - Production employee authorization and separate employee accounts require the owner's employee identities and access policy.
 - Speech recognition depends on browser support and microphone permission; audible input has not been verified.
+- Switching demo customer profiles did not update the visible account during browser verification; the payment-protection end-to-end check remains unverified, though its calculation tests pass.
 - Existing-contract deferral and contract transfer have intake fields but no dedicated contract simulation engine.
 - No real bank API, official pricing, disbursement or regulatory validation; reports are deterministic, not AI credit memos.
