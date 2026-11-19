@@ -9,6 +9,8 @@ import {
   CalendarClock,
   CheckCircle,
   UserRound,
+  Leaf,
+  Plus,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Heading } from "./shell";
@@ -258,9 +260,45 @@ export function Savings() {
   const [amount, setAmount] = useState("");
   const upcoming = state.bills.filter((b) => !b.paid).reduce((s, b) => s + b.amount, 0);
   const safe = safeSavings(state.balance, upcoming, 5400, state.buffer);
+  const savingsHistory = state.transactions.filter((transaction) =>
+    ["save", "protect", "internal"].includes(transaction.type),
+  );
+  function discoverSavings() {
+    setAnalyzed(true);
+    setAmount(String(safe));
+  }
   return (
     <>
       <Heading title="الادخار الذكي" subtitle="ادخري بمرونة، مع الحفاظ على راحة بالك." />
+      <section className="mb-6 border-b border-border pb-6">
+        <div className="section-title">
+          <h3 className="flex items-center gap-2">
+            <Leaf className="h-4 w-4 text-success" />
+            ادخارك ينمو معك
+          </h3>
+        </div>
+        <p className="text-xs text-muted-foreground">هدفك · صندوق الطوارئ</p>
+        <div className="mt-3 flex flex-wrap items-baseline justify-between gap-3">
+          <strong className="text-2xl" dir="ltr">
+            {money(state.savings)} <span className="text-xs font-normal">ر.س</span>
+          </strong>
+          <span className="text-xs text-muted-foreground">من 20,000 ر.س</span>
+        </div>
+        <progress
+          className="savings-progress"
+          aria-label="التقدم نحو صندوق الطوارئ"
+          max={20000}
+          value={Math.min(20000, Math.max(0, state.savings))}
+        />
+        <div className="flex flex-wrap justify-between gap-2 text-xs text-muted-foreground">
+          <p>كل خطوة صغيرة تصنع فرقًا كبيرًا.</p>
+          <span>{Math.round(Math.min(100, Math.max(0, state.savings / 200)))}٪ من الهدف</span>
+        </div>
+        <Button variant="outline" className="mt-4" size="sm" onClick={discoverSavings}>
+          <Plus />
+          اكتشف فرصة الادخار
+        </Button>
+      </section>
       <div className="metric-grid">
         <div className="metric">
           <p>رصيد الادخار</p>
@@ -293,10 +331,7 @@ export function Savings() {
         </p>
         <Button
           className="mt-5"
-          onClick={() => {
-            setAnalyzed(true);
-            setAmount(String(safe));
-          }}
+          onClick={discoverSavings}
         >
           <Wallet />
           تحليل الادخار الآن
@@ -336,6 +371,30 @@ export function Savings() {
           </div>
         </section>
       )}
+      <section className="py-7">
+        <h3 className="mb-4 text-lg font-semibold">سجل عمليات الادخار</h3>
+        {savingsHistory.length === 0 ? (
+          <p className="text-muted-foreground">لا توجد عمليات ادخار حتى الآن.</p>
+        ) : (
+          savingsHistory.map((transaction) => (
+            <div className="transaction" key={transaction.id}>
+              <div className="transaction-icon"><ArrowLeftRight className="h-4 w-4" /></div>
+              <div>
+                <p>{transaction.name}</p>
+                <small>
+                  {new Date(transaction.date).toLocaleDateString("ar-SA", {
+                    day: "numeric", month: "long", calendar: "gregory", timeZone: "Asia/Riyadh",
+                  })}
+                  {" · "}{transaction.amount < 0 ? "إيداع في الادخار" : "سحب من الادخار"}
+                </small>
+              </div>
+              <strong dir="ltr" className={`transaction-amount ${transaction.amount < 0 ? "text-success" : ""}`}>
+                {transaction.amount < 0 ? "+" : "−"} {money(Math.abs(transaction.amount))} ر.س
+              </strong>
+            </div>
+          ))
+        )}
+      </section>
     </>
   );
 }

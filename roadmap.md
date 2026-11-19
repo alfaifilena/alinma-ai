@@ -1,5 +1,9 @@
 # Alinma Smart AI
 
+- [x] Add four matching home shortcuts and move the existing goal card to the savings page
+- [x] Preserve savings recommendations and confirmed transfers; show savings-specific history
+- [x] Verify balances, refresh, back navigation and both themes on mobile/desktop
+
 - [x] Apply shared readable Arabic typography, contrast, controls and layout spacing globally
 - [x] Review every banking route in light/dark at mobile/desktop sizes, including filled results and dialogs
 

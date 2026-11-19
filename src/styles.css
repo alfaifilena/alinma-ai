@@ -376,17 +376,21 @@
 }
 .quick-actions {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
   margin: 23px 0;
 }
 .quick-action {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 10px;
   text-align: center;
   align-items: center;
   font-size: 12px;
+}
+.quick-action > span {
+  overflow-wrap: anywhere;
 }
 .quick-icon {
   height: 53px;
@@ -565,17 +569,26 @@
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
-.savings-line {
+.savings-progress {
+  display: block;
+  width: 100%;
   height: 7px;
+  border: 0;
+  appearance: none;
   border-radius: 5px;
   background: var(--muted);
   overflow: hidden;
   margin: 13px 0 8px;
 }
-.savings-line span {
-  display: block;
-  height: 100%;
-  width: 38%;
+.savings-progress::-webkit-progress-bar {
+  background: var(--muted);
+  border-radius: 5px;
+}
+.savings-progress::-webkit-progress-value {
+  background: var(--coral);
+  border-radius: 5px;
+}
+.savings-progress::-moz-progress-bar {
   background: var(--coral);
   border-radius: 5px;
 }
@@ -766,6 +779,7 @@
   }
   .quick-actions {
     margin: 22px 0;
+    gap: 8px;
   }
   .finance-banner {
     height: 210px;

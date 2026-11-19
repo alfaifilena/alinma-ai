@@ -11,10 +11,9 @@ import {
   CreditCard,
   Wallet,
   CalendarDays,
-  Leaf,
+  PiggyBank,
   ShieldCheck,
   MoreHorizontal,
-  Plus,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
@@ -131,6 +130,7 @@ export function Dashboard() {
                 { name: "تحويل", to: "/transfers", icon: ArrowLeftRight },
                 { name: "دفع الفواتير", to: "/payments", icon: ReceiptText },
                 { name: "التمويل", to: "/financing", icon: Landmark },
+                { name: "الادخار", to: "/savings", icon: PiggyBank },
               ].map((q) => (
                 <div className="quick-action" key={q.to}>
                   <Button asChild className="quick-icon" size="icon">
@@ -204,36 +204,6 @@ export function Dashboard() {
                 </Link>
               </Button>
             </div>
-          </section>
-          <section className="panel">
-            <div className="section-title">
-              <h3 className="flex items-center gap-2">
-                <Leaf className="h-4 w-4 text-success" />
-                ادخارك ينمو معك
-              </h3>
-              <Button variant="ghost" size="icon" asChild>
-                <Link to="/savings" aria-label="تفاصيل الادخار">
-                  <ArrowUpLeft />
-                </Link>
-              </Button>
-            </div>
-            <p className="text-xs text-muted-foreground">هدفك · صندوق الطوارئ</p>
-            <div className="mt-3 flex items-baseline justify-between">
-              <strong className="text-2xl" dir="ltr">
-                {money(state.savings)} <span className="text-xs font-normal">ر.س</span>
-              </strong>
-              <span className="text-[10px] text-muted-foreground">من 20,000 ر.س</span>
-            </div>
-            <div className="savings-line">
-              <span />
-            </div>
-            <p className="text-[10px] text-muted-foreground">كل خطوة صغيرة تصنع فرقًا كبيرًا.</p>
-            <Button asChild variant="outline" className="mt-4 w-full" size="sm">
-              <Link to="/savings">
-                <Plus />
-                اكتشفي فرصة الادخار
-              </Link>
-            </Button>
           </section>
           <div className="flex items-center justify-center gap-2 text-[10px] text-muted-foreground">
             <ShieldCheck className="h-4 w-4" />

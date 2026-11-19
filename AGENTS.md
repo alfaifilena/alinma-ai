@@ -49,5 +49,6 @@ use the editor.
 - Render secondary-page back arrows in the shared shell, using positive router history indexes or typed parent links; confirmation arrows only dismiss their view so navigation never mutates banking state.
 - Apply the shared theme through the document dark class with browser preference storage read after hydration; semantic global tokens theme all banking pages without changing customer state.
 - Keep global Arabic readability rules scoped to the banking shell and portal dialogs in the shared stylesheet; adapt fixed-height surfaces and controls to readable text rather than shrinking labels.
+- Keep the savings overview and savings-only ledger on the dedicated savings page, reusing existing recommendation and confirmed internal-transfer actions so presentation changes never reset balances or fork banking logic.
 
 <!-- AGENT-MEMORY:END -->
