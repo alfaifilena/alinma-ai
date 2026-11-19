@@ -129,7 +129,7 @@ describe("parity with actual original HTML", () => {
     expect(installment(29670, 60, 0)).toBe(494.5);
   });
   it.each(cases)("%s matches the original unrounded amortization helper", (_name, p) => {
-    const source = html.match(/function estimatePrincipalFromInstallment\([^]*?\n      }/)?.[0];
+    const source = html.match(/function estimatePrincipalFromInstallment\([^]*?\n {6}}/)?.[0];
     if (!source) throw new Error("Original principal helper missing");
     const originalPrincipal = new Function(
       `${source}; return estimatePrincipalFromInstallment;`,
@@ -146,7 +146,7 @@ describe("parity with actual original HTML", () => {
   });
   it("missing expense cannot silently become zero", () => {
     const p = structuredClone(referencePresets.personal);
-    delete p.expenses.food;
+    delete p.expenses["food"];
     expect(assess(p).living).toBeNull();
   });
 });
