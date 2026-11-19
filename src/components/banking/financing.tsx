@@ -1,0 +1,525 @@
+import { useState } from "react";
+import { Link } from "@tanstack/react-router";
+import {
+  Landmark,
+  Car,
+  Home,
+  ChevronLeft,
+  ArrowUpLeft,
+  Calculator,
+  ShieldCheck,
+  FileText,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { useBank } from "./provider";
+import { Heading } from "./shell";
+import { categories, products, type Product } from "@/lib/banking/catalog";
+import { assess, expenseFields, money, type FinancialProfile } from "@/lib/banking/engine";
+export function FinancingHome() {
+  return (
+    <>
+      <Heading title="تمويل يناسب طموحك" subtitle="اختاري احتياجك، وخلّي الخطوة الجاية أوضح." />
+      <div className="grid gap-5 md:grid-cols-3">
+        {categories.map((c) => (
+          <section className="category-item" key={c.id}>
+            <div className="transaction-icon">
+              {c.id === "estate" ? <Home /> : c.id === "auto" ? <Car /> : <Landmark />}
+            </div>
+            <h3>{c.name}</h3>
+            <p className="mb-6 text-sm text-muted-foreground leading-7">{c.description}</p>
+            <p className="mb-5 text-xs text-muted-foreground">
+              {products.filter((p) => p.category === c.id).length} خيارات تمويلية
+            </p>
+            <Button asChild variant="outline" className="w-full">
+              <Link to="/financing/category/$categoryId" params={{ categoryId: c.id }}>
+                استكشفي الخيارات
+                <ChevronLeft />
+              </Link>
+            </Button>
+          </section>
+        ))}
+      </div>
+      <div className="mt-8 flex items-start gap-3 border-t border-border py-6 text-xs leading-7 text-muted-foreground">
+        <ShieldCheck className="h-5 w-5 shrink-0" />
+        <p>
+          المنتجات مستندة إلى فئات مصرف الإنماء. الأسعار والمعادلات افتراضية وغير ملزمة، والتوفر
+          وشروط الأهلية تحتاج تحققًا من المصرف. لا يمثل التقييم موافقة ائتمانية.
+        </p>
+      </div>
+      <Button asChild variant="ghost">
+        <Link to="/assessment">
+          <Calculator />
+          تقييم الدخل والقدرة التمويلية
+        </Link>
+      </Button>
+    </>
+  );
+}
+export function ProductList({ categoryId }: { categoryId: string }) {
+  const c = categories.find((c) => c.id === categoryId);
+  return (
+    <>
+      <Heading
+        title={c?.name ?? "خيارات التمويل"}
+        subtitle="اختاري المنتج للتفاصيل والحسبة التجريبية."
+      />
+      <Button variant="link" asChild className="mb-4">
+        <Link to="/financing">جميع الفئات</Link>
+      </Button>
+      <div className="grid gap-4 md:grid-cols-2">
+        {products
+          .filter((p) => p.category === categoryId)
+          .map((p) => (
+            <section key={p.id} className="category-item">
+              <h3 className="!mt-0 !text-lg">{p.name}</h3>
+              <p className="my-4 text-xs leading-6 text-muted-foreground">
+                {p.existing ? "يتطلب تفاصيل التمويل أو العقد القائم." : p.description}
+              </p>
+              <p className="mb-5 text-[10px] text-muted-foreground">{p.verification}</p>
+              <Button variant="outline" asChild>
+                <Link to="/financing/product/$productId" params={{ productId: p.id }}>
+                  التفاصيل والحاسبة
+                  <ChevronLeft />
+                </Link>
+              </Button>
+            </section>
+          ))}
+      </div>
+    </>
+  );
+}
+export function ProductDetail({ productId }: { productId: string }) {
+  const product = products.find((p) => p.id === productId);
+  if (!product) return <Heading title="المنتج غير موجود" />;
+  return (
+    <>
+      <Heading title={product.name} subtitle={product.description} />
+      <div className="mb-5 flex flex-wrap items-center gap-3">
+        <Button variant="link" asChild>
+          <Link to="/financing/category/$categoryId" params={{ categoryId: product.category }}>
+            عرض جميع الخيارات
+          </Link>
+        </Button>
+        <Button asChild variant="outline" size="sm">
+          <a href={product.url} target="_blank" rel="noreferrer">
+            المصدر الرسمي
+            <ArrowUpLeft />
+          </a>
+        </Button>
+        <span className="subtle-label">{product.verification}</span>
+      </div>
+      <Assessment product={product} />
+    </>
+  );
+}
+export function Assessment({ product }: { product?: Product }) {
+  const { state, act, busy } = useBank();
+  const [p, setP] = useState<FinancialProfile>(state.profile);
+  const [review, setReview] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [contract, setContract] = useState("");
+  const [purpose, setPurpose] = useState("");
+  const [land, setLand] = useState(false);
+  const selected = product ?? products.find((p) => p.id === "personal-1");
+  if (!selected) throw new Error("كتالوج التمويل غير متاح");
+  const auto = selected.category === "auto";
+  const two = selected.calculator === "two-payment";
+  const result = assess(p, p.amount, p.months, auto, two, selected.category === "estate");
+  const update = (key: keyof FinancialProfile, value: unknown) => {
+    setP((prev) => ({ ...prev, [key]: value }));
+    setSaved(false);
+  };
+  const num = (key: keyof FinancialProfile, label: string) => (
+    <label key={key}>
+      <span className="field-label">{label}</span>
+      <input
+        className="field"
+        type="number"
+        min="0"
+        step="any"
+        value={typeof p[key] === "number" ? p[key] : 0}
+        onChange={(e) => update(key, Number(e.target.value))}
+      />
+    </label>
+  );
+  const text = (
+    key: "sector" | "nationality" | "employerCategory" | "employer" | "extraNotes",
+    label: string,
+    options?: string[],
+  ) => (
+    <label key={key}>
+      <span className="field-label">{label}</span>
+      {options ? (
+        <select className="field" value={p[key]} onChange={(e) => update(key, e.target.value)}>
+          {options.map((o) => (
+            <option key={o}>{o}</option>
+          ))}
+        </select>
+      ) : (
+        <input
+          className="field"
+          value={p[key]}
+          maxLength={100}
+          onChange={(e) => update(key, e.target.value)}
+        />
+      )}
+    </label>
+  );
+  return (
+    <>
+      <div className="grid gap-8 xl:grid-cols-[1.4fr_1fr]">
+        <div>
+          <section className="form-section">
+            <h3>١. معلومات العميلة</h3>
+            <div className="form-grid">
+              {text("sector", "قطاع العمل", [
+                "حكومي",
+                "شبه حكومي",
+                "خاص",
+                "عسكري",
+                "عمل حر",
+                "متقاعد",
+              ])}
+              {text("nationality", "الجنسية", ["سعودية", "خليجية", "مقيمة"])}
+              {text("employerCategory", "فئة جهة العمل", ["الفئة أ", "الفئة ب", "الفئة ج"])}
+              {text("employer", "اسم جهة العمل")}
+            </div>
+            <label className="mt-4 flex gap-2 text-xs">
+              <input type="checkbox" checked={selected.category === "estate"} readOnly />
+              الحسبة لتمويل عقاري
+            </label>
+          </section>
+          <section className="form-section">
+            <div className="section-title">
+              <h3>٢. الدخل الشهري</h3>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => update("gross", p.basic + p.housing + p.transport + p.allowances)}
+              >
+                جمع الراتب تلقائيًا
+              </Button>
+            </div>
+            <div className="form-grid">
+              {num("basic", "الراتب الأساسي")}
+              {num("housing", "بدل السكن")}
+              {num("transport", "بدل النقل")}
+              {num("allowances", "بدلات أخرى")}
+              {num("gross", "إجمالي الراتب")}
+              {num("net", "الراتب بعد استقطاع التأمينات الاجتماعية")}
+              {num("extra", "مصادر الدخل الأخرى")}
+              {text("extraNotes", "تفاصيل مصادر الدخل الإضافي")}
+            </div>
+            <label className="mt-4 flex items-center gap-2 text-xs">
+              <input
+                type="checkbox"
+                checked={p.extraVerified}
+                onChange={(e) => update("extraVerified", e.target.checked)}
+              />
+              الدخل الإضافي موثق في السيناريو التجريبي
+            </label>
+            <p className="mt-3 text-[11px] text-muted-foreground">
+              لا نفترض نسبة استقطاع التأمينات، ولا نحتسب الدخل الإضافي غير الموثق.
+            </p>
+          </section>
+          <section className="form-section">
+            <h3>٣. الالتزامات غير البنكية (شهريًا)</h3>
+            <div className="form-grid">
+              {num("employerLoan", "تمويل من جهة العمل")}
+              {num("familyLoan", "سلفة من الأصدقاء والأقارب")}
+              {num("otherLoan", "التزامات غير بنكية أخرى")}
+            </div>
+          </section>
+          <section className="form-section">
+            <h3>٤. المصاريف الشهرية</h3>
+            <div className="form-grid">
+              {expenseFields.map(([key, label]) => (
+                <label key={key}>
+                  <span className="field-label">{label}</span>
+                  <input
+                    type="number"
+                    min="0"
+                    className="field"
+                    value={p.expenses[key] ?? 0}
+                    onChange={(e) =>
+                      update("expenses", { ...p.expenses, [key]: Number(e.target.value) })
+                    }
+                  />
+                </label>
+              ))}
+              {num("oneTime", "مصاريف مستقبلية لمرة واحدة (لا تدخل نسبة الاستقطاع)")}
+            </div>
+          </section>
+          <section className="form-section">
+            <h3>٥. الالتزامات البنكية</h3>
+            <div className="form-grid">
+              {num("bank", "أقساط التمويل الحالية")}
+              {num("otherBank", "التزامات بنكية موثقة أخرى")}
+            </div>
+          </section>
+          <section className="form-section">
+            <h3>٦. تفاصيل التمويل</h3>
+            <label className="mb-4 block">
+              <span className="field-label">الغرض من التمويل</span>
+              <input
+                className="field"
+                maxLength={200}
+                value={purpose}
+                placeholder="مثل شراء سيارة أو منزل"
+                onChange={(e) => setPurpose(e.target.value)}
+              />
+            </label>
+            {selected.existing && (
+              <label className="mb-4 block">
+                <span className="field-label">
+                  رقم العقد القائم وتفاصيل الرصيد والقسط والمدة المتبقية
+                </span>
+                <input
+                  className="field"
+                  maxLength={500}
+                  value={contract}
+                  onChange={(e) => setContract(e.target.value)}
+                />
+              </label>
+            )}
+            {selected.category === "estate" && (
+              <>
+                <label className="mb-4 flex gap-2 text-xs">
+                  <input
+                    type="checkbox"
+                    checked={land}
+                    onChange={(e) => setLand(e.target.checked)}
+                  />
+                  ملكية الأرض متحققة في السيناريو
+                </label>
+                <label className="mb-4 block">
+                  <span className="field-label">بيانات العقار / المشروع والجدول المتوقع</span>
+                  <input
+                    className="field"
+                    maxLength={500}
+                    placeholder="بيانات تجريبية، تخضع للتحقق"
+                  />
+                </label>
+              </>
+            )}
+            <div className="form-grid">
+              {num(
+                "amount",
+                auto
+                  ? "سعر السيارة"
+                  : selected.category === "estate"
+                    ? "قيمة العقار / ميزانية البناء"
+                    : "المبلغ المطلوب",
+              )}
+              {num("months", "مدة التمويل بالأشهر")}
+              {num("rate", "معدل ربح اسمي افتراضي % (ليس APR)")}
+              {num("threshold", "حد الاستقطاع الافتراضي %")}
+              {(auto || selected.category === "estate") && num("down", "الدفعة المقدمة")}
+              {auto && !two && num("balloon", "دفعة التملك الأخيرة %")}
+              {two && (
+                <label>
+                  <span className="field-label">نظام الدفعتين</span>
+                  <select
+                    className="field"
+                    value={p.balloon || 50}
+                    onChange={(e) => {
+                      const final = Number(e.target.value);
+                      setP((prev) => ({
+                        ...prev,
+                        balloon: final,
+                        down: (prev.amount * (100 - final)) / 100,
+                      }));
+                    }}
+                  >
+                    <option value="50">50 / 50</option>
+                    <option value="60">40 / 60</option>
+                    <option value="70">30 / 70</option>
+                  </select>
+                </label>
+              )}
+            </div>
+            <p className="mt-4 text-[11px] leading-6 text-muted-foreground">
+              الحسبة توضيحية وليست عرضًا من المصرف. معدل الربح الاسمي ليس معدل النسبة السنوية.
+              التأمين والرسوم الإدارية غير متضمنة وتحتاج تسعيرًا رسميًا.
+            </p>
+          </section>
+        </div>
+        <aside>
+          <div className="sticky top-6">
+            <div className="panel">
+              <div className="flex items-center gap-2">
+                <Calculator className="h-5 w-5" />
+                <h3 className="font-medium">تقييم القدرة التمويلية</h3>
+              </div>
+              <span
+                className={`mt-5 inline-block text-sm ${result.status === "تقييم أولي مناسب" ? "text-success" : "text-warning"}`}
+              >
+                {result.status}
+              </span>
+              <div className="py-4 text-center">
+                <p className="text-xs text-muted-foreground">القسط الشهري المتوقع</p>
+                <strong className="mt-2 block text-3xl">
+                  {money(result.monthly)} <span className="text-xs">ر.س</span>
+                </strong>
+              </div>
+              {[
+                ["إجمالي الراتب", p.gross],
+                ["صافي الدخل المستخدم", result.income],
+                ["دخل إضافي غير موثق", p.extraVerified ? 0 : p.extra],
+                ["الالتزامات البنكية", p.bank + p.otherBank],
+                ["الالتزامات غير البنكية", result.nonBank],
+                ["المصاريف الشهرية", result.living],
+                ["الفائض الشهري", result.surplus],
+                ["المصاريف لمرة واحدة", p.oneTime],
+                ["فائض بعد المصروف لمرة واحدة", result.surplus - p.oneTime],
+                ["قدرة القسط الإضافي", result.capacity],
+                ["مبلغ تمويل تقديري", result.principal],
+                ["إجمالي المدفوعات التقديرية", result.total],
+                ["تكلفة التمويل التقديرية", result.cost],
+              ].map(([name, value]) => (
+                <div
+                  key={String(name)}
+                  className="flex justify-between gap-3 border-b border-border py-3 text-[11px]"
+                >
+                  <span className="text-muted-foreground">{name}</span>
+                  <strong>{money(Number(value))} ر.س</strong>
+                </div>
+              ))}
+              {auto && (
+                <div className="my-3 bg-cream p-4 text-sm">
+                  <p>دفعة التملك الأخيرة</p>
+                  <strong className="mt-2 block text-xl">{money(result.final)} ر.س</strong>
+                </div>
+              )}
+              <div className="mt-4">
+                <div className="flex justify-between text-xs">
+                  <span>نسبة الاستقطاع المتوقعة</span>
+                  <strong>
+                    {result.dbr.toFixed(1)}% / {p.threshold}%
+                  </strong>
+                </div>
+                <progress className="mt-3 h-2 w-full accent-primary" max="100" value={result.dbr} />
+              </div>
+              <p className="my-4 text-[10px] leading-6 text-muted-foreground">
+                الالتزامات الحالية والقسط المقترح محسوبة مرة واحدة. حد الاستقطاع افتراضي قابل
+                للتعديل، وليس حدًا نظاميًا رسميًا.
+              </p>
+              <Button
+                className="w-full"
+                disabled={
+                  busy ||
+                  result.missing ||
+                  p.amount <= 0 ||
+                  p.months < 1 ||
+                  p.down > p.amount ||
+                  (selected.existing && !contract.trim())
+                }
+                onClick={async () => {
+                  const data = await act({ kind: "profile", profile: p });
+                  if (data) {
+                    setSaved(true);
+                    setReview(true);
+                  }
+                }}
+              >
+                <FileText />
+                مراجعة التقرير وتقديم الطلب
+              </Button>
+              {result.missing && (
+                <p className="mt-3 text-xs text-destructive">
+                  راجعي صافي الدخل والإجمالي؛ البيانات غير مكتملة أو غير متسقة.
+                </p>
+              )}
+            </div>
+          </div>
+        </aside>
+      </div>
+      {!selected.deferral && !selected.transfer && (
+        <section className="py-8">
+          <Heading
+            title="قارني السيناريوهات"
+            subtitle="القسط الأقل لا يعني تكلفة أقل؛ راجعي إجمالي المدفوعات والدفعة الأخيرة."
+          />
+          <div className="grid gap-4 md:grid-cols-3">
+            {[Math.max(12, p.months - 12), p.months, p.months + 12].map((months, i) => {
+              const r = assess(p, p.amount, months, auto, two, selected.category === "estate");
+              return (
+                <div className="panel" key={i}>
+                  <p className="text-xs text-muted-foreground">
+                    {["مدة أقصر", "خيار متوازن", "مدة أطول"][i]} · {months} شهرًا
+                  </p>
+                  <strong className="my-4 block text-xl">
+                    {money(r.monthly)} ر.س <small className="text-xs font-normal">/ شهر</small>
+                  </strong>
+                  <p className="mb-2 text-xs">الإجمالي: {money(r.total)} ر.س</p>
+                  <p className="mb-2 text-xs">التكلفة: {money(r.cost)} ر.س</p>
+                  <p className="mb-2 text-xs">الاستقطاع: {r.dbr.toFixed(1)}%</p>
+                  <p className="mb-4 text-xs">الفائض: {money(r.surplus)} ر.س</p>
+                  {auto && (
+                    <p className="mb-4 text-xs text-warning">دفعة أخيرة: {money(r.final)} ر.س</p>
+                  )}
+                  <Button
+                    variant={months === p.months ? "default" : "outline"}
+                    className="w-full"
+                    onClick={() => update("months", months)}
+                  >
+                    {months === p.months ? "الخيار المحدد" : "اختيار السيناريو"}
+                  </Button>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+      <Dialog open={review} onOpenChange={setReview}>
+        <DialogContent dir="rtl" className="max-h-[85vh] overflow-y-auto">
+          <DialogTitle>تقرير التقييم المالي الأولي</DialogTitle>
+          <DialogDescription>
+            تقرير حسابي تجريبي، وليس موافقة أو تحليلًا ائتمانيًا رسميًا.
+          </DialogDescription>
+          <h3 className="font-medium">{selected.name}</h3>
+          <p className="text-sm">
+            {state.name} · {purpose || selected.name}
+          </p>
+          <p className="text-sm">
+            جهة العمل: {p.employer} · {p.sector}
+          </p>
+          <p className="text-sm">
+            المبلغ: {money(p.amount)} ر.س · {p.months} شهرًا
+          </p>
+          <p className="text-sm">
+            القسط: {money(result.monthly)} · الاستقطاع: {result.dbr.toFixed(1)}%
+          </p>
+          <p className="text-sm">
+            الفائض: {money(result.surplus)} ر.س · {result.status}
+          </p>
+          <p className="text-xs leading-7 text-muted-foreground">
+            نحتاج التحقق من الراتب والتأمينات والالتزامات والمستندات.{" "}
+            {p.extra && !p.extraVerified ? "لم يُحتسب الدخل الإضافي غير الموثق." : ""}{" "}
+            {selected.existing ? `العقد القائم: ${contract}` : ""} القرار لدى الموظف ولا ينفذه
+            المساعد.
+          </p>
+          <Button
+            disabled={busy || !saved}
+            onClick={async () => {
+              const data = await act({
+                kind: "submit",
+                destination: selected.id,
+                text: purpose || selected.name,
+              });
+              if (data) {
+                setReview(false);
+              }
+            }}
+          >
+            إرسال الطلب للمراجعة
+          </Button>
+          <Button variant="outline" onClick={() => setReview(false)}>
+            العودة للتعديل
+          </Button>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}

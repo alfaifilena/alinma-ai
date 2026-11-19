@@ -1,0 +1,273 @@
+import { getCookie, setCookie } from "@tanstack/react-start/server";
+import { z } from "zod";
+import { initialState, stateSchema, type BankState } from "./state";
+import { assess, profileSchema, safeSavings, shortfalls, validateDebit } from "./engine";
+import { beneficiaries } from "./state";
+import { products } from "./catalog";
+async function hash(value: string) {
+  return Array.from(
+    new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value))),
+  )
+    .map((n) => n.toString(16).padStart(2, "0"))
+    .join("");
+}
+export async function getDemoSession() {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  let token = getCookie("alinma_demo");
+  if (!token) {
+    token = crypto.randomUUID() + crypto.randomUUID();
+    setCookie("alinma_demo", token, {
+      httpOnly: true,
+      sameSite: "strict",
+      secure: import.meta.env.PROD,
+      path: "/",
+      maxAge: 60 * 60 * 24 * 30,
+    });
+  }
+  const tokenHash = await hash(token);
+  const { data, error } = await supabaseAdmin
+    .from("banking_demo_sessions")
+    .select("*")
+    .eq("token_hash", tokenHash)
+    .maybeSingle();
+  if (error) throw new Error("تعذر تحميل الحساب التجريبي");
+  if (data)
+    return {
+      id: data.id,
+      revision: data.revision,
+      role: data.role,
+      state: stateSchema.parse(data.state),
+    };
+  const { data: created, error: insertError } = await supabaseAdmin
+    .from("banking_demo_sessions")
+    .insert({ token_hash: tokenHash, state: JSON.parse(JSON.stringify(initialState)) })
+    .select()
+    .single();
+  if (insertError || !created) throw new Error("تعذر إنشاء الحساب التجريبي");
+  return {
+    id: created.id,
+    revision: created.revision,
+    role: created.role,
+    state: stateSchema.parse(created.state),
+  };
+}
+export async function saveDemo(
+  session: Awaited<ReturnType<typeof getDemoSession>>,
+  state: BankState,
+  role = session.role,
+) {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data, error } = await supabaseAdmin
+    .from("banking_demo_sessions")
+    .update({ state: JSON.parse(JSON.stringify(state)), role, revision: session.revision + 1 })
+    .eq("id", session.id)
+    .eq("revision", session.revision)
+    .select("id");
+  if (error || !data?.length)
+    throw new Error("تغيّر الحساب خلال العملية. أعيدي المحاولة بعد التحديث.");
+}
+export const actionSchema = z.object({
+  kind: z.enum([
+    "prepare",
+    "confirm",
+    "cancel",
+    "card",
+    "profile",
+    "submit",
+    "decision",
+    "role",
+    "customer",
+    "buffer",
+  ]),
+  id: z.string().max(100).optional(),
+  destination: z.string().max(100).optional(),
+  amount: z.number().finite().min(0).max(10000000).optional(),
+  operation: z.enum(["transfer", "bill", "save", "protect"]).optional(),
+  profile: profileSchema.optional(),
+  text: z.string().max(1000).optional(),
+  role: z.enum(["customer", "employee"]).optional(),
+});
+export async function perform(input: z.infer<typeof actionSchema>) {
+  const session = await getDemoSession();
+  const s = session.state;
+  const date = new Date().toISOString();
+  const notify = (text: string) => s.notifications.unshift({ id: crypto.randomUUID(), text, date });
+  if (input.kind === "role") {
+    const role = input.role ?? "customer";
+    await saveDemo(session, s, role);
+    return { ...s, demoRole: role };
+  }
+  if (input.kind === "decision") {
+    if (session.role !== "employee") throw new Error("هذا الإجراء متاح للموظف التجريبي فقط");
+    const app = s.applications.find((a) => a.id === input.id);
+    if (!app) throw new Error("الطلب غير موجود");
+    const status = z
+      .enum(["اعتماد تجريبي", "رفض تجريبي", "طلب معلومات إضافية", "إعادة للتعديل"])
+      .parse(input.destination);
+    if (status !== "اعتماد تجريبي" && !input.text?.trim()) throw new Error("يرجى كتابة سبب القرار");
+    if (
+      app.status !== "بانتظار مراجعة الموظف" &&
+      app.status !== "طلب معلومات إضافية" &&
+      app.status !== "إعادة للتعديل"
+    )
+      throw new Error("تم اتخاذ القرار بالفعل");
+    app.status = status;
+    app.reason = input.text ?? "";
+    app.audit.push(`${date} — ${status}: ${app.reason}`);
+    notify(`طلبك ${app.id}: ${status}`);
+  } else {
+    if (session.role !== "customer") throw new Error("انتقلي إلى حساب العميلة لإجراء العمليات");
+    if (input.kind === "prepare") {
+      const kind = input.operation;
+      if (!kind) throw new Error("حددي نوع العملية");
+      let amount = input.amount ?? 0;
+      let label = "";
+      let destination = input.destination ?? "";
+      if (kind === "transfer") {
+        const b = beneficiaries.find((b) => b.id === destination);
+        if (!b) throw new Error("اختاري مستفيدًا محفوظًا");
+        label = `${b.name} — ${b.bank} — ****${b.last}`;
+      }
+      if (kind === "bill") {
+        const bill = s.bills.find((b) => b.id === destination && !b.paid);
+        if (!bill) throw new Error("الفاتورة غير موجودة أو مدفوعة");
+        amount = bill.amount;
+        label = bill.name;
+      }
+      if (kind === "save") {
+        const max = safeSavings(
+          s.balance,
+          s.bills.filter((b) => !b.paid).reduce((n, b) => n + b.amount, 0),
+          5400,
+          s.buffer,
+        );
+        if (amount > max) throw new Error("المبلغ يتجاوز الفائض الآمن المتوقع");
+        label = "حساب الادخار";
+        destination = "savings";
+      }
+      if (kind === "protect") {
+        label = "الحساب الجاري";
+        destination = "current";
+        validateDebit(s.savings, amount);
+      } else validateDebit(s.balance, amount);
+      s.pending = { id: crypto.randomUUID(), kind, amount, destination, label };
+    }
+    if (input.kind === "cancel") s.pending = null;
+    if (input.kind === "confirm") {
+      const p = s.pending;
+      if (s.executed.includes(input.id ?? "")) return { ...s, demoRole: session.role };
+      if (!p || p.id !== input.id) throw new Error("انتهت صلاحية التأكيد");
+      if (p.kind === "protect") {
+        s.savings = validateDebit(s.savings, p.amount);
+        s.balance += p.amount;
+      } else {
+        s.balance = validateDebit(s.balance, p.amount);
+        if (p.kind === "save") s.savings += p.amount;
+        if (p.kind === "bill") {
+          const bill = s.bills.find((b) => b.id === p.destination);
+          if (bill) bill.paid = true;
+        }
+      }
+      s.transactions.unshift({
+        id: p.id,
+        name:
+          p.kind === "save"
+            ? "تحويل إلى الادخار"
+            : p.kind === "protect"
+              ? "تغطية المستحقات من الادخار"
+              : p.label,
+        amount: p.kind === "protect" ? p.amount : -p.amount,
+        date,
+        type: p.kind,
+      });
+      s.executed.push(p.id);
+      s.pending = null;
+      notify(`اكتملت العملية التجريبية بمبلغ ${p.amount} ريال. المرجع ${p.id.slice(0, 8)}`);
+    }
+    if (input.kind === "card") {
+      s.cardFrozen = !s.cardFrozen;
+      notify(s.cardFrozen ? "تم إيقاف البطاقة مؤقتًا" : "تم تفعيل البطاقة");
+    }
+    if (input.kind === "profile" && input.profile) s.profile = input.profile;
+    if (input.kind === "buffer") s.buffer = z.number().min(0).max(100000).parse(input.amount);
+    if (input.kind === "submit") {
+      const product = products.find((p) => p.id === input.destination);
+      if (!product) throw new Error("المنتج غير موجود");
+      const a = assess(s.profile);
+      if (a.missing) throw new Error("يرجى استكمال صافي الدخل والتحقق من البيانات");
+      const id = `FIN-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+      s.applications.unshift({
+        id,
+        customer: s.name,
+        product: product.id,
+        purpose: input.text ?? product.name,
+        amount: s.profile.amount,
+        months: s.profile.months,
+        profile: s.profile,
+        status: "بانتظار مراجعة الموظف",
+        reason: "",
+        date,
+        audit: [`${date} — إرسال للمراجعة البشرية`],
+      });
+      notify(`تم إرسال الطلب ${id} للمراجعة، وليس موافقة ائتمانية.`);
+    }
+    if (input.kind === "customer") {
+      const customer = z.enum(["A", "B", "C"]).parse(input.id);
+      s.customer = customer;
+      s.name =
+        customer === "A" ? "لينا الفيفي" : customer === "B" ? "نورة العتيبي" : "سارة القحطاني";
+      s.balance = customer === "C" ? 1150 : customer === "B" ? 18400 : 24580.75;
+      s.profile = {
+        ...initialState.profile,
+        ...(customer === "C"
+          ? {
+              net: 9000,
+              gross: 10000,
+              basic: 8000,
+              housing: 1500,
+              bank: 3200,
+              familyLoan: 600,
+              extra: 2000,
+            }
+          : {}),
+        ...(customer === "B" ? { amount: 120000, down: 24000, balloon: 20 } : {}),
+      };
+      s.pending = null;
+      s.messages = [];
+    }
+  }
+  await saveDemo(session, s);
+  return { ...s, demoRole: session.role };
+}
+export async function toolRead(name: string, args: Record<string, unknown>, s: BankState) {
+  if (name === "getAccounts")
+    return {
+      balance: s.balance,
+      savings: s.savings,
+      currency: "SAR",
+      currencyArabic: "ريال سعودي",
+    };
+  if (name === "getTransactions") return s.transactions;
+  if (name === "searchBeneficiaries") {
+    const { normalizeArabic } = await import("./engine");
+    const query = normalizeArabic(z.string().parse(args["query"]));
+    return beneficiaries.filter((b) => normalizeArabic(b.name + " " + b.nickname).includes(query));
+  }
+  if (name === "getBills") return s.bills;
+  if (name === "getCards") return { last: "3835", frozen: s.cardFrozen };
+  if (name === "getFinancingCatalog") return products;
+  if (name === "calculateAffordability") return assess(s.profile);
+  if (name === "getApplications") return s.applications;
+  if (name === "calculateSavingsOpportunity")
+    return {
+      suggested: safeSavings(
+        s.balance,
+        s.bills.filter((b) => !b.paid).reduce((n, b) => n + b.amount, 0),
+        5400,
+        s.buffer,
+      ),
+      buffer: s.buffer,
+    };
+  if (name === "detectPaymentShortfall") return shortfalls(s.balance, s.bills, 500);
+  throw new Error("أداة غير مدعومة");
+}

@@ -10,33 +10,255 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AssessmentRouteImport } from './routes/assessment'
+import { Route as AssistantRouteImport } from './routes/assistant'
+import { Route as CardsRouteImport } from './routes/cards'
+import { Route as EmployeeRouteImport } from './routes/employee'
+import { Route as FinancingRouteImport } from './routes/financing'
+import { Route as NotificationsRouteImport } from './routes/notifications'
+import { Route as PaymentsRouteImport } from './routes/payments'
+import { Route as ProfileRouteImport } from './routes/profile'
+import { Route as RequestsRouteImport } from './routes/requests'
+import { Route as SavingsRouteImport } from './routes/savings'
+import { Route as TransactionsRouteImport } from './routes/transactions'
+import { Route as TransfersRouteImport } from './routes/transfers'
+import { Route as UpcomingRouteImport } from './routes/upcoming'
+import { Route as FinancingIndexRouteImport } from './routes/financing.index'
+import { Route as ApiPublicBankingChatRouteImport } from './routes/api/public/banking-chat'
+import { Route as FinancingCategoryCategoryIdRouteImport } from './routes/financing.category.$categoryId'
+import { Route as FinancingProductProductIdRouteImport } from './routes/financing.product.$productId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AssessmentRoute = AssessmentRouteImport.update({
+  id: '/assessment',
+  path: '/assessment',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AssistantRoute = AssistantRouteImport.update({
+  id: '/assistant',
+  path: '/assistant',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CardsRoute = CardsRouteImport.update({
+  id: '/cards',
+  path: '/cards',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EmployeeRoute = EmployeeRouteImport.update({
+  id: '/employee',
+  path: '/employee',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FinancingRoute = FinancingRouteImport.update({
+  id: '/financing',
+  path: '/financing',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NotificationsRoute = NotificationsRouteImport.update({
+  id: '/notifications',
+  path: '/notifications',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PaymentsRoute = PaymentsRouteImport.update({
+  id: '/payments',
+  path: '/payments',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProfileRoute = ProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RequestsRoute = RequestsRouteImport.update({
+  id: '/requests',
+  path: '/requests',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SavingsRoute = SavingsRouteImport.update({
+  id: '/savings',
+  path: '/savings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TransactionsRoute = TransactionsRouteImport.update({
+  id: '/transactions',
+  path: '/transactions',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TransfersRoute = TransfersRouteImport.update({
+  id: '/transfers',
+  path: '/transfers',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const UpcomingRoute = UpcomingRouteImport.update({
+  id: '/upcoming',
+  path: '/upcoming',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FinancingIndexRoute = FinancingIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => FinancingRoute,
+} as any)
+const ApiPublicBankingChatRoute = ApiPublicBankingChatRouteImport.update({
+  id: '/api/public/banking-chat',
+  path: '/api/public/banking-chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FinancingCategoryCategoryIdRoute =
+  FinancingCategoryCategoryIdRouteImport.update({
+    id: '/category/$categoryId',
+    path: '/category/$categoryId',
+    getParentRoute: () => FinancingRoute,
+  } as any)
+const FinancingProductProductIdRoute =
+  FinancingProductProductIdRouteImport.update({
+    id: '/product/$productId',
+    path: '/product/$productId',
+    getParentRoute: () => FinancingRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/assessment': typeof AssessmentRoute
+  '/assistant': typeof AssistantRoute
+  '/cards': typeof CardsRoute
+  '/employee': typeof EmployeeRoute
+  '/financing': typeof FinancingRouteWithChildren
+  '/notifications': typeof NotificationsRoute
+  '/payments': typeof PaymentsRoute
+  '/profile': typeof ProfileRoute
+  '/requests': typeof RequestsRoute
+  '/savings': typeof SavingsRoute
+  '/transactions': typeof TransactionsRoute
+  '/transfers': typeof TransfersRoute
+  '/upcoming': typeof UpcomingRoute
+  '/financing/': typeof FinancingIndexRoute
+  '/api/public/banking-chat': typeof ApiPublicBankingChatRoute
+  '/financing/category/$categoryId': typeof FinancingCategoryCategoryIdRoute
+  '/financing/product/$productId': typeof FinancingProductProductIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/assessment': typeof AssessmentRoute
+  '/assistant': typeof AssistantRoute
+  '/cards': typeof CardsRoute
+  '/employee': typeof EmployeeRoute
+  '/notifications': typeof NotificationsRoute
+  '/payments': typeof PaymentsRoute
+  '/profile': typeof ProfileRoute
+  '/requests': typeof RequestsRoute
+  '/savings': typeof SavingsRoute
+  '/transactions': typeof TransactionsRoute
+  '/transfers': typeof TransfersRoute
+  '/upcoming': typeof UpcomingRoute
+  '/financing': typeof FinancingIndexRoute
+  '/api/public/banking-chat': typeof ApiPublicBankingChatRoute
+  '/financing/category/$categoryId': typeof FinancingCategoryCategoryIdRoute
+  '/financing/product/$productId': typeof FinancingProductProductIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/assessment': typeof AssessmentRoute
+  '/assistant': typeof AssistantRoute
+  '/cards': typeof CardsRoute
+  '/employee': typeof EmployeeRoute
+  '/financing': typeof FinancingRouteWithChildren
+  '/notifications': typeof NotificationsRoute
+  '/payments': typeof PaymentsRoute
+  '/profile': typeof ProfileRoute
+  '/requests': typeof RequestsRoute
+  '/savings': typeof SavingsRoute
+  '/transactions': typeof TransactionsRoute
+  '/transfers': typeof TransfersRoute
+  '/upcoming': typeof UpcomingRoute
+  '/financing/': typeof FinancingIndexRoute
+  '/api/public/banking-chat': typeof ApiPublicBankingChatRoute
+  '/financing/category/$categoryId': typeof FinancingCategoryCategoryIdRoute
+  '/financing/product/$productId': typeof FinancingProductProductIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/assessment'
+    | '/assistant'
+    | '/cards'
+    | '/employee'
+    | '/financing'
+    | '/notifications'
+    | '/payments'
+    | '/profile'
+    | '/requests'
+    | '/savings'
+    | '/transactions'
+    | '/transfers'
+    | '/upcoming'
+    | '/financing/'
+    | '/api/public/banking-chat'
+    | '/financing/category/$categoryId'
+    | '/financing/product/$productId'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/assessment'
+    | '/assistant'
+    | '/cards'
+    | '/employee'
+    | '/notifications'
+    | '/payments'
+    | '/profile'
+    | '/requests'
+    | '/savings'
+    | '/transactions'
+    | '/transfers'
+    | '/upcoming'
+    | '/financing'
+    | '/api/public/banking-chat'
+    | '/financing/category/$categoryId'
+    | '/financing/product/$productId'
+  id:
+    | '__root__'
+    | '/'
+    | '/assessment'
+    | '/assistant'
+    | '/cards'
+    | '/employee'
+    | '/financing'
+    | '/notifications'
+    | '/payments'
+    | '/profile'
+    | '/requests'
+    | '/savings'
+    | '/transactions'
+    | '/transfers'
+    | '/upcoming'
+    | '/financing/'
+    | '/api/public/banking-chat'
+    | '/financing/category/$categoryId'
+    | '/financing/product/$productId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AssessmentRoute: typeof AssessmentRoute
+  AssistantRoute: typeof AssistantRoute
+  CardsRoute: typeof CardsRoute
+  EmployeeRoute: typeof EmployeeRoute
+  FinancingRoute: typeof FinancingRouteWithChildren
+  NotificationsRoute: typeof NotificationsRoute
+  PaymentsRoute: typeof PaymentsRoute
+  ProfileRoute: typeof ProfileRoute
+  RequestsRoute: typeof RequestsRoute
+  SavingsRoute: typeof SavingsRoute
+  TransactionsRoute: typeof TransactionsRoute
+  TransfersRoute: typeof TransfersRoute
+  UpcomingRoute: typeof UpcomingRoute
+  ApiPublicBankingChatRoute: typeof ApiPublicBankingChatRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +270,160 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/assessment': {
+      id: '/assessment'
+      path: '/assessment'
+      fullPath: '/assessment'
+      preLoaderRoute: typeof AssessmentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/assistant': {
+      id: '/assistant'
+      path: '/assistant'
+      fullPath: '/assistant'
+      preLoaderRoute: typeof AssistantRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cards': {
+      id: '/cards'
+      path: '/cards'
+      fullPath: '/cards'
+      preLoaderRoute: typeof CardsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/employee': {
+      id: '/employee'
+      path: '/employee'
+      fullPath: '/employee'
+      preLoaderRoute: typeof EmployeeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/financing': {
+      id: '/financing'
+      path: '/financing'
+      fullPath: '/financing'
+      preLoaderRoute: typeof FinancingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/notifications': {
+      id: '/notifications'
+      path: '/notifications'
+      fullPath: '/notifications'
+      preLoaderRoute: typeof NotificationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/payments': {
+      id: '/payments'
+      path: '/payments'
+      fullPath: '/payments'
+      preLoaderRoute: typeof PaymentsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/profile': {
+      id: '/profile'
+      path: '/profile'
+      fullPath: '/profile'
+      preLoaderRoute: typeof ProfileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/requests': {
+      id: '/requests'
+      path: '/requests'
+      fullPath: '/requests'
+      preLoaderRoute: typeof RequestsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/savings': {
+      id: '/savings'
+      path: '/savings'
+      fullPath: '/savings'
+      preLoaderRoute: typeof SavingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/transactions': {
+      id: '/transactions'
+      path: '/transactions'
+      fullPath: '/transactions'
+      preLoaderRoute: typeof TransactionsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/transfers': {
+      id: '/transfers'
+      path: '/transfers'
+      fullPath: '/transfers'
+      preLoaderRoute: typeof TransfersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/upcoming': {
+      id: '/upcoming'
+      path: '/upcoming'
+      fullPath: '/upcoming'
+      preLoaderRoute: typeof UpcomingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/financing/': {
+      id: '/financing/'
+      path: '/'
+      fullPath: '/financing/'
+      preLoaderRoute: typeof FinancingIndexRouteImport
+      parentRoute: typeof FinancingRoute
+    }
+    '/api/public/banking-chat': {
+      id: '/api/public/banking-chat'
+      path: '/api/public/banking-chat'
+      fullPath: '/api/public/banking-chat'
+      preLoaderRoute: typeof ApiPublicBankingChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/financing/category/$categoryId': {
+      id: '/financing/category/$categoryId'
+      path: '/category/$categoryId'
+      fullPath: '/financing/category/$categoryId'
+      preLoaderRoute: typeof FinancingCategoryCategoryIdRouteImport
+      parentRoute: typeof FinancingRoute
+    }
+    '/financing/product/$productId': {
+      id: '/financing/product/$productId'
+      path: '/product/$productId'
+      fullPath: '/financing/product/$productId'
+      preLoaderRoute: typeof FinancingProductProductIdRouteImport
+      parentRoute: typeof FinancingRoute
+    }
   }
 }
 
+interface FinancingRouteChildren {
+  FinancingIndexRoute: typeof FinancingIndexRoute
+  FinancingCategoryCategoryIdRoute: typeof FinancingCategoryCategoryIdRoute
+  FinancingProductProductIdRoute: typeof FinancingProductProductIdRoute
+}
+
+const FinancingRouteChildren: FinancingRouteChildren = {
+  FinancingIndexRoute: FinancingIndexRoute,
+  FinancingCategoryCategoryIdRoute: FinancingCategoryCategoryIdRoute,
+  FinancingProductProductIdRoute: FinancingProductProductIdRoute,
+}
+
+const FinancingRouteWithChildren = FinancingRoute._addFileChildren(
+  FinancingRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AssessmentRoute: AssessmentRoute,
+  AssistantRoute: AssistantRoute,
+  CardsRoute: CardsRoute,
+  EmployeeRoute: EmployeeRoute,
+  FinancingRoute: FinancingRouteWithChildren,
+  NotificationsRoute: NotificationsRoute,
+  PaymentsRoute: PaymentsRoute,
+  ProfileRoute: ProfileRoute,
+  RequestsRoute: RequestsRoute,
+  SavingsRoute: SavingsRoute,
+  TransactionsRoute: TransactionsRoute,
+  TransfersRoute: TransfersRoute,
+  UpcomingRoute: UpcomingRoute,
+  ApiPublicBankingChatRoute: ApiPublicBankingChatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

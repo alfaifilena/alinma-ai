@@ -1,0 +1,428 @@
+import { useState } from "react";
+import { Link } from "@tanstack/react-router";
+import {
+  ArrowLeftRight,
+  Search,
+  ShieldCheck,
+  Wallet,
+  ReceiptText,
+  CalendarClock,
+  CheckCircle,
+  UserRound,
+  Headphones,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Heading } from "./shell";
+import { useBank } from "./provider";
+import { BankCard, Transactions } from "./dashboard";
+import { beneficiaries } from "@/lib/banking/state";
+import { money, normalizeArabic, safeSavings, shortfalls } from "@/lib/banking/engine";
+export function Transfers() {
+  const { state, act, busy } = useBank();
+  const [query, setQuery] = useState("");
+  const [amount, setAmount] = useState("500");
+  const [selected, setSelected] = useState("");
+  const matches = beneficiaries.filter((b) =>
+    normalizeArabic(b.name + " " + b.nickname).includes(normalizeArabic(query)),
+  );
+  return (
+    <>
+      <Heading title="التحويلات" subtitle="اختاري المستفيد وراجعي بيانات التحويل قبل التأكيد." />
+      <div className="grid gap-8 lg:grid-cols-[1.3fr_1fr]">
+        <div>
+          <label className="field-label">المبلغ بالريال السعودي</label>
+          <input
+            type="number"
+            className="field mb-6"
+            min="0.01"
+            value={amount}
+            onChange={(e) => {
+              setAmount(e.target.value);
+              setSelected("");
+            }}
+          />
+          <label className="field-label">المستفيدون المحفوظون</label>
+          <input
+            className="field mb-4"
+            placeholder="ابحثي بالاسم أو الاسم المختصر"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setSelected("");
+            }}
+          />
+          {matches.map((b) => (
+            <div key={b.id} className="transaction">
+              <div className="transaction-icon">
+                <UserRound className="h-4 w-4" />
+              </div>
+              <div className="flex-1">
+                <p>{b.name}</p>
+                <small>
+                  {b.bank} · ****{b.last} {b.nickname && `· ${b.nickname}`}
+                </small>
+              </div>
+              <Button
+                variant={selected === b.id ? "default" : "outline"}
+                size="sm"
+                onClick={() => setSelected(b.id)}
+              >
+                {selected === b.id ? "تم الاختيار" : "اختيار"}
+              </Button>
+            </div>
+          ))}
+          {!matches.length && <p className="py-8 text-muted-foreground">لا يوجد مستفيد مطابق.</p>}
+          <Button
+            className="mt-6 w-full"
+            disabled={!selected || Number(amount) <= 0 || busy}
+            onClick={() =>
+              act({
+                kind: "prepare",
+                operation: "transfer",
+                amount: Number(amount),
+                destination: selected,
+              })
+            }
+          >
+            مراجعة التحويل
+            <ArrowLeftRight />
+          </Button>
+        </div>
+        <div className="border-r border-border pr-7">
+          <h3 className="mb-3 text-lg font-medium">حسابك الجاري</h3>
+          <p className="text-sm text-muted-foreground">•••• 4000</p>
+          <strong className="my-5 block text-3xl">
+            {money(state.balance)} <span className="text-sm">ر.س</span>
+          </strong>
+          <div className="flex gap-3 text-xs leading-7 text-muted-foreground">
+            <ShieldCheck className="h-5 w-5 shrink-0" />
+            لن يُنفذ أي تحويل دون تأكيدك. الأسماء المتكررة تظهر منفصلة بحسب الحساب والبنك.
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}
+export function Payments() {
+  const { state, act, busy } = useBank();
+  return (
+    <>
+      <Heading title="المدفوعات" subtitle="فواتيرك ومستحقاتك، بكل وضوح." />
+      <div className="space-y-4">
+        {state.bills.map((b) => (
+          <div className="panel flex items-center gap-4" key={b.id}>
+            <div className="transaction-icon">
+              <ReceiptText className="h-5 w-5" />
+            </div>
+            <div className="flex-1">
+              <h3 className="font-medium">{b.name}</h3>
+              <p className="mt-1 text-xs text-muted-foreground">تاريخ الاستحقاق: {b.due}</p>
+            </div>
+            <div className="text-left">
+              <strong>{money(b.amount)} ر.س</strong>
+              <div className="mt-3">
+                {b.paid ? (
+                  <span className="status">مدفوعة</span>
+                ) : (
+                  <Button
+                    size="sm"
+                    disabled={busy}
+                    onClick={() => act({ kind: "prepare", operation: "bill", destination: b.id })}
+                  >
+                    دفع الفاتورة
+                  </Button>
+                )}
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+export function Cards() {
+  const { state, act, busy } = useBank();
+  return (
+    <>
+      <Heading title="بطاقاتي" subtitle="تحكمي ببطاقتك، وكوني مطمئنة." />
+      <div className="max-w-xl">
+        <BankCard />
+        <div className="mt-8 space-y-4">
+          <div className="flex justify-between">
+            <span>بطاقة الإنماء مدى الكلاسيكية</span>
+            <span className="status">{state.cardFrozen ? "موقوفة مؤقتًا" : "نشطة"}</span>
+          </div>
+          <div className="flex justify-between text-sm">
+            <span className="text-muted-foreground">رقم البطاقة</span>
+            <span>•••• 3835</span>
+          </div>
+          <Button
+            className="w-full"
+            variant={state.cardFrozen ? "default" : "outline"}
+            disabled={busy}
+            onClick={() => act({ kind: "card" })}
+          >
+            {state.cardFrozen ? "إعادة تفعيل البطاقة" : "إيقاف البطاقة مؤقتًا"}
+          </Button>
+          <p className="text-xs text-muted-foreground">
+            تحكم تجريبي، لا يرتبط ببطاقة مصرفية حقيقية.
+          </p>
+        </div>
+      </div>
+    </>
+  );
+}
+export function Savings() {
+  const { state, act, busy } = useBank();
+  const [analyzed, setAnalyzed] = useState(false);
+  const [amount, setAmount] = useState("");
+  const upcoming = state.bills.filter((b) => !b.paid).reduce((s, b) => s + b.amount, 0);
+  const safe = safeSavings(state.balance, upcoming, 5400, state.buffer);
+  return (
+    <>
+      <Heading title="الادخار الذكي" subtitle="ادخري بمرونة، مع الحفاظ على راحة بالك." />
+      <div className="metric-grid">
+        <div className="metric">
+          <p>رصيد الادخار</p>
+          <strong>{money(state.savings)} ر.س</strong>
+        </div>
+        <div className="metric">
+          <p>المستحقات القادمة</p>
+          <strong>{money(upcoming)} ر.س</strong>
+        </div>
+        <div className="metric">
+          <p>مبلغ الأمان</p>
+          <strong>{money(state.buffer)} ر.س</strong>
+        </div>
+      </div>
+      <section className="form-section">
+        <label className="field-label">مبلغ الأمان الذي تريدين الاحتفاظ به</label>
+        <input
+          className="field max-w-sm"
+          type="number"
+          min="0"
+          value={state.buffer}
+          onChange={(e) => {
+            act({ kind: "buffer", amount: Number(e.target.value) });
+            setAnalyzed(false);
+          }}
+        />
+        <p className="mt-4 text-xs text-muted-foreground">
+          نتوقع 5,400 ر.س للمصاريف الأساسية حتى الدخل القادم، إضافة إلى المستحقات ومبلغ الأمان.
+        </p>
+        <Button
+          className="mt-5"
+          onClick={() => {
+            setAnalyzed(true);
+            setAmount(String(safe));
+          }}
+        >
+          <Wallet />
+          تحليل الادخار الآن
+        </Button>
+      </section>
+      {analyzed && (
+        <section className="py-7">
+          <span className="status">تحليل حسابي تجريبي</span>
+          <h3 className="mt-4 text-xl">
+            {safe > 0 ? "عندك فرصة آمنة للادخار" : "الأولوية الآن لتغطية مستحقاتك"}
+          </h3>
+          <p className="my-4 text-sm text-muted-foreground">
+            الفائض المتوقع: {money(safe)} ر.س بعد حجز المصاريف والمستحقات ومبلغ الأمان.
+          </p>
+          <label className="field-label">مبلغ الادخار</label>
+          <input
+            className="field max-w-sm"
+            type="number"
+            min="0"
+            max={safe}
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+          />
+          <p className="my-3 text-xs">
+            الرصيد بعد الادخار: {money(state.balance - Number(amount))} ر.س
+          </p>
+          <div className="flex gap-3">
+            <Button
+              disabled={busy || Number(amount) <= 0 || Number(amount) > safe}
+              onClick={() => act({ kind: "prepare", operation: "save", amount: Number(amount) })}
+            >
+              ادخري الآن
+            </Button>
+            <Button variant="ghost" onClick={() => setAnalyzed(false)}>
+              ليس الآن
+            </Button>
+          </div>
+        </section>
+      )}
+    </>
+  );
+}
+export function Upcoming() {
+  const { state, act, busy } = useBank();
+  const risks = shortfalls(state.balance, state.bills, 500);
+  return (
+    <>
+      <Heading title="المستحقات القادمة" subtitle="نظرة استباقية تحميك من نقص الرصيد." />
+      <div className="mb-6 flex items-center gap-3 rounded-lg bg-muted p-4 text-sm">
+        <ShieldCheck className="h-5 w-5" />
+        توقع حسابي حسب ترتيب الاستحقاقات، مع حجز 500 ر.س للمصاريف الضرورية.
+      </div>
+      {risks.map((b) => (
+        <div key={b.id} className="panel mb-4">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <h3 className="font-medium">{b.name}</h3>
+              <p className="mt-2 text-xs text-muted-foreground">
+                {b.due} · {money(b.amount)} ر.س
+              </p>
+            </div>
+            <span className={b.shortfall ? "text-destructive text-xs" : "status"}>
+              {b.shortfall ? `عجز متوقع ${money(b.shortfall)} ر.س` : "الرصيد كافٍ"}
+            </span>
+          </div>
+          {b.shortfall > 0 && (
+            <div className="mt-5">
+              <p className="mb-3 text-sm">
+                {state.savings >= b.shortfall
+                  ? "يمكن تغطية العجز من الادخار بعد موافقتك."
+                  : "رصيد الادخار غير كافٍ لتغطية العجز كاملًا."}
+              </p>
+              <Button
+                disabled={busy || state.savings < b.shortfall}
+                onClick={() => act({ kind: "prepare", operation: "protect", amount: b.shortfall })}
+              >
+                مراجعة تحويل من الادخار
+              </Button>
+            </div>
+          )}
+        </div>
+      ))}
+      {!risks.length && <p>لا توجد مستحقات غير مدفوعة.</p>}
+    </>
+  );
+}
+export function Requests() {
+  const { state } = useBank();
+  return (
+    <>
+      <Heading title="طلباتي" subtitle="تابعي رحلة طلب التمويل، خطوة بخطوة." />
+      {!state.applications.length ? (
+        <div className="py-20 text-center">
+          <CalendarClock className="mx-auto mb-4 h-10 w-10 text-muted-foreground" />
+          <h3 className="text-lg">ما عندك طلبات تمويل حتى الآن</h3>
+          <Button asChild className="mt-5">
+            <Link to="/financing">اكتشفي خيارات التمويل</Link>
+          </Button>
+        </div>
+      ) : (
+        state.applications.map((a) => (
+          <div key={a.id} className="panel mb-4">
+            <div className="flex justify-between gap-4">
+              <h3 className="font-medium">{a.purpose}</h3>
+              <span className="status">{a.status}</span>
+            </div>
+            <p className="my-3 text-sm">
+              {money(a.amount)} ر.س · {a.months} شهرًا
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {a.id} · {a.reason || "القرار النهائي لدى الموظف، جميع القرارات تجريبية."}
+            </p>
+            <div className="mt-4 text-[11px] text-muted-foreground">
+              {a.audit.map((x, i) => (
+                <p key={i} className="my-1">
+                  {x}
+                </p>
+              ))}
+            </div>
+          </div>
+        ))
+      )}
+    </>
+  );
+}
+export function Notifications() {
+  const { state } = useBank();
+  return (
+    <>
+      <Heading title="الإشعارات" subtitle="آخر المستجدات في حسابك التجريبي." />
+      {state.notifications.map((n) => (
+        <div key={n.id} className="transaction">
+          <div className="transaction-icon">
+            <CheckCircle className="h-4 w-4" />
+          </div>
+          <div>
+            <p className="leading-7">{n.text}</p>
+            <small>{new Date(n.date).toLocaleDateString("ar-SA")}</small>
+          </div>
+        </div>
+      ))}
+    </>
+  );
+}
+export function Profile() {
+  const { state, act, busy } = useBank();
+  return (
+    <>
+      <Heading title="الملف الشخصي" subtitle="بيانات اصطناعية للتجربة، وليست سجلات عملاء حقيقية." />
+      <div className="max-w-xl space-y-6">
+        <div className="flex items-center gap-4">
+          <div className="grid h-16 w-16 place-items-center rounded-xl bg-cream">
+            <UserRound className="h-7 w-7" />
+          </div>
+          <div>
+            <h3 className="text-xl font-medium">{state.name}</h3>
+            <p className="text-xs text-muted-foreground">حساب تجريبي {state.customer}</p>
+          </div>
+        </div>
+        <label className="field-label">اختيار الشخصية التجريبية</label>
+        <select
+          className="field"
+          value={state.customer}
+          disabled={busy}
+          onChange={(e) => act({ kind: "customer", id: e.target.value })}
+        >
+          <option value="A">لينا — العمليات المصرفية</option>
+          <option value="B">نورة — تمويل السيارة</option>
+          <option value="C">سارة — التزامات مرتفعة وحماية المدفوعات</option>
+        </select>
+        <div className="flex flex-wrap gap-2">
+          {[
+            { id: "A", name: "لينا" },
+            { id: "B", name: "نورة" },
+            { id: "C", name: "سارة" },
+          ].map((customer) => (
+            <Button
+              key={customer.id}
+              size="sm"
+              variant={state.customer === customer.id ? "default" : "outline"}
+              disabled={busy}
+              onClick={() => act({ kind: "customer", id: customer.id })}
+            >
+              {customer.name}
+            </Button>
+          ))}
+        </div>
+        <p className="text-xs leading-7 text-muted-foreground">
+          تغيير الشخصية يغيّر أرصدة التجربة والملف المالي، ولا يمس أموالًا حقيقية. البيانات محفوظة
+          ضمن جلسة الحساب التجريبي في Lovable Cloud.
+        </p>
+        <Button
+          onClick={() =>
+            act({ kind: "role", role: state.demoRole === "customer" ? "employee" : "customer" })
+          }
+        >
+          دخول ك{state.demoRole === "customer" ? "موظف" : "عميلة"}
+        </Button>
+      </div>
+    </>
+  );
+}
+export function TransactionPage() {
+  return (
+    <>
+      <Heading title="سجل العمليات" subtitle="كل حركة في حسابك، بتفاصيل واضحة." />
+      <Transactions all />
+    </>
+  );
+}

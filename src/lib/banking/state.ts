@@ -1,0 +1,115 @@
+import { z } from "zod";
+import { defaultProfile, profileSchema } from "./engine";
+export const beneficiarySchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  bank: z.string(),
+  last: z.string(),
+  nickname: z.string(),
+});
+export const beneficiaries = [
+  { id: "b1", name: "محمد أحمد", bank: "مصرف الإنماء", last: "4821", nickname: "محمد العائلة" },
+  { id: "b2", name: "محمد أحمد", bank: "مصرف الراجحي", last: "7359", nickname: "محمد العمل" },
+  { id: "b3", name: "محمد خالد", bank: "البنك الأهلي السعودي", last: "2914", nickname: "" },
+  { id: "b4", name: "سارة عبدالله", bank: "مصرف الإنماء", last: "9024", nickname: "سارة" },
+  { id: "b5", name: "نورة علي", bank: "مصرف الإنماء", last: "1182", nickname: "نورة" },
+];
+export const messageSchema = z.object({
+  id: z.string(),
+  role: z.enum(["user", "assistant"]),
+  parts: z.array(z.object({ type: z.literal("text"), text: z.string() })),
+  tool: z.string().optional(),
+});
+export type BankMessage = z.infer<typeof messageSchema>;
+export const stateSchema = z.object({
+  name: z.string(),
+  customer: z.string(),
+  balance: z.number(),
+  savings: z.number(),
+  buffer: z.number(),
+  profile: profileSchema,
+  cardFrozen: z.boolean(),
+  transactions: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      amount: z.number(),
+      date: z.string(),
+      type: z.string(),
+    }),
+  ),
+  bills: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      amount: z.number(),
+      due: z.string(),
+      paid: z.boolean(),
+    }),
+  ),
+  notifications: z.array(z.object({ id: z.string(), text: z.string(), date: z.string() })),
+  applications: z.array(
+    z.object({
+      id: z.string(),
+      customer: z.string(),
+      product: z.string(),
+      purpose: z.string(),
+      amount: z.number(),
+      months: z.number(),
+      profile: profileSchema,
+      status: z.string(),
+      reason: z.string(),
+      date: z.string(),
+      audit: z.array(z.string()),
+    }),
+  ),
+  messages: z.array(messageSchema),
+  pending: z
+    .object({
+      id: z.string(),
+      kind: z.enum(["transfer", "bill", "save", "protect"]),
+      amount: z.number(),
+      destination: z.string(),
+      label: z.string(),
+    })
+    .nullable(),
+  executed: z.array(z.string()),
+});
+export type BankState = z.infer<typeof stateSchema>;
+export const initialState: BankState = {
+  name: "لينا الفيفي",
+  customer: "A",
+  balance: 24580.75,
+  savings: 7500,
+  buffer: 3000,
+  profile: defaultProfile,
+  cardFrozen: false,
+  transactions: [
+    { id: "t1", name: "راتب شهر نوفمبر", amount: 12000, date: "2026-11-01", type: "income" },
+    { id: "t2", name: "تموينات العثيم", amount: -235.5, date: "2026-11-18", type: "purchase" },
+    {
+      id: "t3",
+      name: "تحويل إلى سارة عبدالله",
+      amount: -500,
+      date: "2026-11-17",
+      type: "transfer",
+    },
+    { id: "t4", name: "STC — فاتورة الجوال", amount: -230, date: "2026-11-16", type: "bill" },
+  ],
+  bills: [
+    { id: "electric", name: "فاتورة الكهرباء", amount: 345.8, due: "2026-11-22", paid: false },
+    { id: "telecom", name: "فاتورة الاتصالات", amount: 230, due: "2026-11-25", paid: false },
+    { id: "loan", name: "قسط التمويل الشخصي", amount: 1500, due: "2026-11-27", paid: false },
+  ],
+  notifications: [
+    {
+      id: "welcome",
+      text: "أهلًا لينا، حسابك التجريبي جاهز. جميع العمليات محاكاة ولا تحرّك أموالًا حقيقية.",
+      date: "2026-11-19",
+    },
+  ],
+  applications: [],
+  messages: [],
+  pending: null,
+  executed: [],
+};

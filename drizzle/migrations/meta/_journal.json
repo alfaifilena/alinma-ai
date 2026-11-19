@@ -1,0 +1,13 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1795112743298,
+      "tag": "0000_banking_demo_sessions_and_profiles",
+      "breakpoints": true
+    }
+  ]
+}

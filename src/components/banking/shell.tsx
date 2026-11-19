@@ -1,0 +1,306 @@
+import { Link, useLocation } from "@tanstack/react-router";
+import {
+  Home,
+  ArrowLeftRight,
+  ReceiptText,
+  Landmark,
+  Wallet,
+  CalendarClock,
+  ClipboardList,
+  Bell,
+  CreditCard,
+  Search,
+  ChevronDown,
+  ShieldCheck,
+  Headphones,
+  UserRound,
+  PanelTop,
+  Leaf,
+  ArrowUpLeft,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { useState, type ReactNode } from "react";
+import { useBank } from "./provider";
+import { money } from "@/lib/banking/engine";
+export const navigation = [
+  { to: "/", name: "الرئيسية", icon: Home },
+  { to: "/assistant", name: "المساعد الذكي", icon: Headphones },
+  { to: "/transfers", name: "التحويلات", icon: ArrowLeftRight },
+  { to: "/payments", name: "المدفوعات", icon: ReceiptText },
+  { to: "/cards", name: "البطاقات", icon: CreditCard },
+  { to: "/financing", name: "التمويل", icon: Landmark },
+  { to: "/savings", name: "الادخار الذكي", icon: Wallet },
+  { to: "/upcoming", name: "المستحقات القادمة", icon: CalendarClock },
+  { to: "/requests", name: "طلباتي", icon: ClipboardList },
+] as const;
+export function Brand() {
+  return (
+    <div className="brand">
+      <div className="brand-mark" aria-hidden>
+        ا
+      </div>
+      <div>
+        <h1>الإنماء الذكي</h1>
+        <small>ALINMA SMART AI</small>
+      </div>
+    </div>
+  );
+}
+export function BankingShell({ children }: { children: ReactNode }) {
+  const { state, act, busy } = useBank();
+  const path = useLocation({ select: (l) => l.pathname });
+  const [search, setSearch] = useState(false);
+  const [term, setTerm] = useState("");
+  return (
+    <div className="bank-shell" dir="rtl">
+      <aside className="bank-sidebar">
+        <Link to="/" aria-label="الإنماء الذكي">
+          <Brand />
+        </Link>
+        <div className="mt-6 flex items-center gap-2 px-3">
+          <span className="h-1.5 w-1.5 rounded-full bg-success" />
+          <span className="text-[10px] text-muted-foreground">نموذج تجريبي للهاكاثون</span>
+        </div>
+        <nav className="sidebar-menu">
+          {navigation.map((n) => (
+            <Button
+              key={n.to}
+              asChild
+              variant="ghost"
+              className="nav-item"
+              data-active={
+                path === n.to || (n.to === "/financing" && path.startsWith("/financing"))
+              }
+            >
+              <Link to={n.to}>
+                <n.icon />
+                {n.name}
+                {n.to === "/assistant" && <span className="mr-auto text-[9px] text-coral">AI</span>}
+              </Link>
+            </Button>
+          ))}
+        </nav>
+        <div className="sidebar-bottom">
+          <div className="border-t border-border pt-4">
+            <Button variant="ghost" className="nav-item" asChild>
+              <Link to="/employee">
+                <PanelTop />
+                بوابة الموظف
+                <ArrowUpLeft className="mr-auto" />
+              </Link>
+            </Button>
+            <Button variant="ghost" className="nav-item" asChild>
+              <Link to="/profile">
+                <UserRound />
+                الملف الشخصي
+              </Link>
+            </Button>
+          </div>
+          <div className="demo-note">
+            <ShieldCheck className="mx-auto mb-2 h-5 w-5" />
+            بيئة محاكاة آمنة · لا توجد أموال حقيقية
+            <br />
+            ليس منتجًا رسميًا لمصرف الإنماء
+          </div>
+        </div>
+      </aside>
+      <div className="bank-main">
+        <header className="bank-header">
+          <div className="flex items-center gap-3">
+            <div className="grid h-10 w-10 place-items-center rounded-xl bg-cream text-sm font-medium">
+              ل ف
+            </div>
+            <div>
+              <p className="text-sm font-medium">
+                أهلًا، {state.name.split(" ")[0]} <span className="text-coral">✦</span>
+              </p>
+              <p className="mt-1 text-[10px] text-muted-foreground">
+                {state.demoRole === "employee" ? "حساب الموظف التجريبي" : "يوم جديد، فرص جديدة"}
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              className="hidden sm:flex"
+              disabled={busy}
+              onClick={() =>
+                act({ kind: "role", role: state.demoRole === "customer" ? "employee" : "customer" })
+              }
+            >
+              <UserRound />
+              {state.demoRole === "customer" ? "دخول كعميلة" : "دخول كموظف"}
+              <ChevronDown />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="بحث"
+              title="بحث"
+              onClick={() => setSearch(true)}
+            >
+              <Search className="h-5 w-5" />
+            </Button>
+            <Button asChild variant="ghost" size="icon" className="relative" aria-label="الإشعارات">
+              <Link to="/notifications">
+                <Bell className="h-5 w-5" />
+                <span className="absolute right-2 top-1.5 h-1.5 w-1.5 rounded-full bg-coral" />
+              </Link>
+            </Button>
+          </div>
+        </header>
+        <main className="page-body">{children}</main>
+      </div>
+      <nav className="bottom-nav">
+        {[navigation[0], navigation[2], navigation[3], navigation[5], navigation[1]].map((n) => (
+          <Link key={n.to} to={n.to} data-active={path === n.to}>
+            <n.icon />
+            {n.name}
+          </Link>
+        ))}
+      </nav>
+      <Dialog open={search} onOpenChange={setSearch}>
+        <DialogContent dir="rtl">
+          <DialogTitle>ابحثي في خدماتك</DialogTitle>
+          <DialogDescription>الخدمات المصرفية والتمويل والادخار</DialogDescription>
+          <input
+            className="field"
+            placeholder="اسم الخدمة"
+            value={term}
+            onChange={(e) => setTerm(e.target.value)}
+          />
+          {navigation
+            .filter((n) => n.name.includes(term))
+            .map((n) => (
+              <Button key={n.to} variant="ghost" asChild onClick={() => setSearch(false)}>
+                <Link to={n.to}>{n.name}</Link>
+              </Button>
+            ))}
+        </DialogContent>
+      </Dialog>
+      <Confirmation />
+    </div>
+  );
+}
+export function Heading({
+  title,
+  subtitle,
+  children,
+}: {
+  title: string;
+  subtitle?: string;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="page-heading">
+      <div>
+        <h2>{title}</h2>
+        {subtitle && <p>{subtitle}</p>}
+      </div>
+      {children}
+    </div>
+  );
+}
+export function SectionTitle({
+  title,
+  to,
+  label = "عرض الكل",
+}: {
+  title: string;
+  to?: (typeof navigation)[number]["to"] | "/transactions";
+  label?: string;
+}) {
+  return (
+    <div className="section-title">
+      <h3>{title}</h3>
+      {to && (
+        <Button asChild variant="link" size="sm">
+          <Link to={to}>
+            {label}
+            <ArrowUpLeft />
+          </Link>
+        </Button>
+      )}
+    </div>
+  );
+}
+function Confirmation() {
+  const { state, act, busy } = useBank();
+  const p = state.pending;
+  const [receipt, setReceipt] = useState("");
+  return (
+    <>
+      <Dialog
+        open={!!p}
+        onOpenChange={(open) => {
+          if (!open) act({ kind: "cancel" });
+        }}
+      >
+        <DialogContent dir="rtl">
+          <DialogTitle>
+            تأكيد{" "}
+            {p?.kind === "transfer"
+              ? "التحويل"
+              : p?.kind === "bill"
+                ? "دفع الفاتورة"
+                : p?.kind === "save"
+                  ? "الادخار"
+                  : "تغطية المستحقات"}
+          </DialogTitle>
+          <DialogDescription>عملية تجريبية فقط. راجعي التفاصيل قبل التأكيد.</DialogDescription>
+          <div className="space-y-4 py-3">
+            <div className="flex justify-between gap-4 text-sm">
+              <span className="text-muted-foreground">الوجهة</span>
+              <span>{p?.label}</span>
+            </div>
+            <div className="flex justify-between text-sm">
+              <span className="text-muted-foreground">المبلغ</span>
+              <strong>{money(p?.amount ?? 0)} ر.س</strong>
+            </div>
+            <div className="flex justify-between text-sm">
+              <span className="text-muted-foreground">الحساب المحوّل منه</span>
+              <span>{p?.kind === "protect" ? "الادخار" : "الجاري •••• 4000"}</span>
+            </div>
+            <div className="flex justify-between text-sm">
+              <span className="text-muted-foreground">الرصيد المتاح</span>
+              <span>{money(p?.kind === "protect" ? state.savings : state.balance)} ر.س</span>
+            </div>
+            <div className="flex justify-between text-sm">
+              <span className="text-muted-foreground">الرسوم التجريبية</span>
+              <span>0.00 ر.س</span>
+            </div>
+          </div>
+          <Button
+            disabled={busy}
+            onClick={async () => {
+              if (!p) return;
+              const result = await act({ kind: "confirm", id: p.id });
+              if (result) setReceipt(p.id);
+            }}
+          >
+            {busy ? "جارٍ التنفيذ…" : "تأكيد العملية"}
+          </Button>
+          <Button variant="outline" onClick={() => act({ kind: "cancel" })}>
+            إلغاء
+          </Button>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={!!receipt} onOpenChange={() => setReceipt("")}>
+        <DialogContent dir="rtl">
+          <DialogTitle>تمت العملية التجريبية بنجاح</DialogTitle>
+          <DialogDescription>تم تحديث الرصيد وسجل العمليات.</DialogDescription>
+          <div className="py-5 text-center">
+            <ShieldCheck className="mx-auto mb-4 h-12 w-12 text-success" />
+            <p className="text-sm">رقم الإيصال</p>
+            <p dir="ltr" className="mt-2 break-all text-sm text-muted-foreground">
+              {receipt}
+            </p>
+          </div>
+          <Button onClick={() => setReceipt("")}>تم</Button>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}

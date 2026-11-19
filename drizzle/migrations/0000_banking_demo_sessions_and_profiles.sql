@@ -1,0 +1,18 @@
+CREATE TABLE public.profiles (id uuid primary key references auth.users(id) on delete cascade, display_name text not null default '', avatar_url text, preferences jsonb not null default '{}');
+GRANT SELECT, INSERT, UPDATE ON public.profiles TO authenticated;
+GRANT ALL ON public.profiles TO service_role;
+ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Own profile read" ON public.profiles FOR SELECT TO authenticated USING (auth.uid() = id);
+CREATE POLICY "Own profile update" ON public.profiles FOR UPDATE TO authenticated USING (auth.uid() = id) WITH CHECK (auth.uid() = id);
+CREATE FUNCTION public.create_banking_profile() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$ BEGIN INSERT INTO public.profiles(id, display_name) VALUES (NEW.id, coalesce(NEW.raw_user_meta_data->>'display_name','')); RETURN NEW; END; $$;
+CREATE TRIGGER banking_profile_signup AFTER INSERT ON auth.users FOR EACH ROW EXECUTE FUNCTION public.create_banking_profile();
+CREATE TYPE public.app_role AS ENUM ('customer','employee');
+CREATE TABLE public.user_roles (id uuid primary key default gen_random_uuid(), user_id uuid references auth.users(id) on delete cascade not null, role public.app_role not null, unique(user_id,role));
+GRANT SELECT ON public.user_roles TO authenticated;
+GRANT ALL ON public.user_roles TO service_role;
+ALTER TABLE public.user_roles ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Own role read" ON public.user_roles FOR SELECT TO authenticated USING (auth.uid()=user_id);
+CREATE TABLE public.banking_demo_sessions (id uuid primary key default gen_random_uuid(), token_hash text unique not null, role text not null default 'customer' CHECK (role IN ('customer','employee')), state jsonb not null, revision integer not null default 0, created_at timestamptz not null default now());
+GRANT ALL ON public.banking_demo_sessions TO service_role;
+ALTER TABLE public.banking_demo_sessions ENABLE ROW LEVEL SECURITY;
+COMMENT ON TABLE public.banking_demo_sessions IS 'Synthetic hackathon sessions only; role selection is a demo workflow, not production employee authorization. Private session token checked by server, no Data API visitor access.';
