@@ -11,7 +11,6 @@ import {
   CreditCard,
   Wallet,
   CalendarDays,
-  PiggyBank,
   ShieldCheck,
   MoreHorizontal,
 } from "lucide-react";
@@ -130,7 +129,7 @@ export function Dashboard() {
                 { name: "تحويل", to: "/transfers", icon: ArrowLeftRight },
                 { name: "دفع الفواتير", to: "/payments", icon: ReceiptText },
                 { name: "التمويل", to: "/financing", icon: Landmark },
-                { name: "الادخار", to: "/savings", icon: PiggyBank },
+                { name: "الادخار", to: "/savings", icon: Wallet },
               ].map((q) => (
                 <div className="quick-action" key={q.to}>
                   <Button asChild className="quick-icon" size="icon">
