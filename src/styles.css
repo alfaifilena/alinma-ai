@@ -911,7 +911,7 @@
 .bank-shell .chat-quick-action:hover { background: var(--accent); color: var(--accent-foreground); }
 .chat-services-toggle { gap: 6px; margin-bottom: 4px; }
 @media (max-width: 349px) {
-  .chat-quick-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .chat-quick-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
   .bank-shell .chat-quick-action { height: 64px; gap: 4px; padding-block: 4px; }
   .bank-shell .chat-quick-action svg { width: 22px; height: 22px; }
   .chat-welcome { display: none; }
@@ -956,4 +956,25 @@
     transition: none !important;
     scroll-behavior: auto !important;
   }
+}
+/* Compact assistant page: back, title and about share one row; conversation takes remaining height. */
+.page-body:has(> .chat-layout) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 8px; padding-top: 12px; padding-bottom: 0; }
+.page-body:has(> .chat-layout) > .mb-3 { grid-column: 1; grid-row: 1; margin: 0; }
+.page-body:has(> .chat-layout) > .page-heading { grid-column: 2; grid-row: 1; margin: 0; min-width: 0; }
+.page-body:has(> .chat-layout) > .page-heading h2 { font-size: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.page-body:has(> .chat-layout) > .app-notice-access { grid-column: 3; grid-row: 1; margin: 0; }
+.page-body:has(> .chat-layout) > .chat-layout { grid-column: 1 / -1; grid-row: 2; width: 100%; margin-top: 8px; }
+.chat-layout > [role="log"] { flex: 1 1 0; overflow-y: auto; }
+.chat-services { padding-bottom: 8px; }
+.chat-welcome { margin-bottom: 8px; }
+.chat-composer { margin-top: 8px; margin-bottom: env(safe-area-inset-bottom, 0px); border-radius: 16px; }
+.chat-composer textarea { min-height: 48px; max-height: 140px; overflow-y: auto; padding: 12px 14px 4px; font-size: 16px; line-height: 1.6; }
+.chat-composer [data-slot="input-group-addon"], .chat-composer textarea + * { padding-block: 4px 8px; }
+@media (max-width: 640px) {
+  .page-body:has(> .chat-layout) { padding-inline: 12px; }
+  .page-body:has(> .chat-layout) > .app-notice-access button { padding-inline: 6px; }
+}
+@media (max-width: 349px) {
+  .page-body:has(> .chat-layout) > .app-notice-access button { font-size: 0; gap: 0; }
+  .page-body:has(> .chat-layout) > .app-notice-access button svg { width: 20px; height: 20px; }
 }
