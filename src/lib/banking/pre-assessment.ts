@@ -28,6 +28,18 @@ export function parseAmount(text: string): number | null {
 
 export const needsDuration = (product: Product) => durationLimits(product) !== null;
 
+export function parseSalaryBasis(text: string): "gross" | "net" | null {
+  if (/بعد|صافي/.test(text)) return "net";
+  if (/قبل|إجمالي|اجمالي/.test(text)) return "gross";
+  return null;
+}
+
+/** Only known bank commitments can be compared before a priced product exists. */
+export function categoryIndicators(answers: PreAnswers, basis: "gross" | "net" | null) {
+  return { dbr: basis === "gross" && answers.salary != null && answers.salary > 0 && answers.bankInstallments != null
+    ? answers.bankInstallments / answers.salary * 100 : null };
+}
+
 /**
  * Preliminary view from the three conversational answers only, using the
  * reference DBR, capacity and amortization formulas. Expenses and non-bank
@@ -67,6 +79,7 @@ export function draftFromPreAssessment(
   draft: FinancingDraft,
   answers: PreAnswers,
   productId: string,
+  salaryBasis: "gross" | "net" = "gross",
 ): FinancingDraft {
   const blank = Number.NaN;
   const monthly =
@@ -79,15 +92,15 @@ export function draftFromPreAssessment(
     calculated: false,
     chosenMonths: null,
     wizardStep: 1,
-    prefilled: ["gross", "bank", "amount", ...(answers.months != null ? ["months"] : [])],
+    prefilled: [salaryBasis === "gross" ? "gross" : "net", "bank", "amount", ...(answers.months != null ? ["months"] : [])],
     profile: {
       ...draft.profile,
       basic: blank,
       housing: blank,
       transport: blank,
       allowances: blank,
-      gross: answers.salary ?? blank,
-      net: blank,
+      gross: salaryBasis === "gross" ? answers.salary ?? blank : blank,
+      net: salaryBasis === "net" ? answers.salary ?? blank : blank,
       extra: blank,
       employerLoan: blank,
       familyLoan: blank,
@@ -97,7 +110,7 @@ export function draftFromPreAssessment(
       oneTime: blank,
       expenses: Object.fromEntries(expenseFields.map(([k]) => [k, blank])),
       amount: answers.amount ?? blank,
-      months: answers.months ?? draft.profile.months,
+      months: answers.months ?? blank,
       requestedInstallment: supportedId(productId) ? monthly : null,
     },
   };

@@ -1,5 +1,9 @@
 # Alinma Smart AI
 
+- [x] Add category-first conversational assessment and defer catalog product selection until continuation
+- [x] Preserve salary basis and answered fields in the independent detailed draft without changing formulas
+- [x] Verify all categories, mobile themes, results, submission and chat reset; retain unavailable auto duration pricing
+
 - [x] Reset memory-only assistant messages, intake and confirmation views on exit without changing banking records
 - [x] Prevent stale assistant responses and verify reopen, navigation, account isolation and saved banking data
 

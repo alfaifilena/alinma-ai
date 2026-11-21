@@ -60,16 +60,16 @@ export function BankProvider({ children }: { children: ReactNode }) {
         },
       }}
     >
-      <ChatSessionProvider key={`${state.chatSessionId}-${state.customer}-${chatActive}`} sessionId={state.chatSessionId} customer={state.customer} delivery={state.messages} active={chatActive} pendingId={state.pending?.id ?? ""}>
       <FinancingFlowProvider
         key={state.customer}
         customer={state.customer}
         profile={state.profile}
         productId={state.selectedProduct}
       >
+      <ChatSessionProvider key={`${state.chatSessionId}-${state.customer}-${chatActive}`} sessionId={state.chatSessionId} customer={state.customer} delivery={state.messages} active={chatActive} pendingId={state.pending?.id ?? ""}>
         {children}
-      </FinancingFlowProvider>
       </ChatSessionProvider>
+      </FinancingFlowProvider>
     </BankContext.Provider>
   );
 }

@@ -1,165 +1,127 @@
-import type { SetStateAction } from "react";
+import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
+import { CarFront, House, Landmark, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useFinancingFlow } from "./financing-flow";
 import { useChatSession } from "./chat-session";
-import type { IntakeState } from "@/lib/banking/chat-session";
-import { products } from "@/lib/banking/catalog";
+import { newIntake, type IntakeState } from "@/lib/banking/chat-session";
+import { categories, products } from "@/lib/banking/catalog";
 import { money } from "@/lib/banking/engine";
-import { durationLimits } from "@/lib/banking/scenarios";
-import {
-  draftFromPreAssessment,
-  needsDuration,
-  parseAmount,
-  preliminaryAssessment,
-  type PreAnswers,
-} from "@/lib/banking/pre-assessment";
+import { categoryIndicators, draftFromPreAssessment, parseAmount, parseSalaryBasis } from "@/lib/banking/pre-assessment";
 
-type Line = { id: string; role: "user" | "assistant"; text: string };
-type Stage = "idle" | "salary" | "bank" | "amount" | "months" | "result" | "closed";
-const empty: PreAnswers = { salary: null, bankInstallments: null, amount: null, months: null };
 const id = () => crypto.randomUUID();
+const question = {
+  salary: "ما قيمة راتبك الشهري؟ وهل المبلغ قبل خصم التأمينات الاجتماعية أم بعده؟",
+  bank: "كم يبلغ إجمالي أقساطك الشهرية الحالية لدى البنوك الأخرى؟",
+  amount: "ما مبلغ التمويل الذي ترغب في الحصول عليه؟",
+};
+const categoryIcon = { personal: Landmark, estate: House, auto: CarFront };
+type CategoryId = typeof categories[number]["id"];
 
-/**
- * Guided, deterministic financing pre-assessment inside the assistant. Figures
- * come only from the customer's answers and the reference formulas; the model
- * is never asked to calculate or approve.
- */
-export function useFinancingIntake(initialProduct?: string) {
+/** Category-first, unpriced intake. Only an explicit catalog choice opens the detailed draft. */
+export function useFinancingIntake(_initialProduct?: string) {
   const { draft, setDraft } = useFinancingFlow();
   const navigate = useNavigate();
   const { intake, setIntake } = useChatSession();
-  const { stage, answers, lines, productId } = intake;
-  function update<K extends keyof IntakeState>(key: K, next: SetStateAction<IntakeState[K]>) {
-    setIntake((previous) => ({ ...previous, [key]: typeof next === "function" ? (next as (value: IntakeState[K]) => IntakeState[K])(previous[key]) : next }));
-  }
-  const setStage = (next: Stage) => update("stage", next);
-  const setAnswers = (next: SetStateAction<PreAnswers>) => update("answers", next);
-  const setLines = (next: SetStateAction<Line[]>) => update("lines", next);
-  const setProductId = (next: string) => update("productId", next);
-  const foundProduct =
-    products.find((p) => p.id === (productId || initialProduct || draft.productId));
-  if (!foundProduct) throw new Error("Financing product required");
-  const product = foundProduct;
-  const say = (text: string) => setLines((l) => [...l, { id: id(), role: "assistant", text }]);
-  const ask = {
-    salary: "ما قيمة راتبك الشهري الإجمالي؟ (مثال: 15000)",
-    bank: "ما مجموع أقساطك الشهرية الحالية لدى البنوك؟ أدخلي 0 إذا لم توجد أقساط.",
-    amount: "ما مبلغ التمويل الذي ترغبين في الحصول عليه؟ (مثال: 120000)",
-    months: (() => {
-      const l = durationLimits(product);
-      return `ما مدة السداد التي تفضلينها بالأشهر؟${l ? ` (بين ${l.min} و${l.max})` : ""}`;
-    })(),
-  };
-  function start(userText?: string, product?: string) {
-    update("paused", false);
-    if (product) setProductId(product);
-    const chosen = products.find((p) => p.id === (product || productId || draft.productId));
-    setAnswers(empty);
-    setLines((l) => [
-      ...l,
+  const [filter, setFilter] = useState("");
+  const { stage, answers, lines, categoryId, salaryBasis } = intake;
+  const category = categories.find((item) => item.id === categoryId);
+  const say = (text: string) => setIntake((previous) => ({ ...previous, lines: [...previous.lines, { id: id(), role: "assistant", text }] }));
+  const setStage = (stage: IntakeState["stage"]) => setIntake((previous) => ({ ...previous, stage }));
+  function start(userText?: string, _product?: string) {
+    setFilter("");
+    setIntake((previous) => ({ ...newIntake(), stage: "category", lines: [...previous.lines,
       ...(userText ? [{ id: id(), role: "user" as const, text: userText }] : []),
-      {
-        id: id(),
-        role: "assistant",
-        text: `مرحبًا، سنبدأ بثلاثة أسئلة لتقديم تقييم أولي${chosen ? ` لـ«${chosen.name}»` : ""}، ثم مدة السداد عند الحاجة.\n\n${ask.salary}`,
-      },
-    ]);
-    setStage("salary");
+      { id: id(), role: "assistant", text: "مرحبًا بك في خدمة التمويل. يُرجى اختيار نوع التمويل الذي ترغب في الاستفسار عنه." },
+    ] }));
+  }
+  function chooseCategory(categoryId: CategoryId) {
+    setFilter("");
+    setIntake((previous) => ({ ...newIntake(), categoryId, stage: "salary", lines: [...previous.lines,
+      { id: id(), role: "user", text: categories.find((item) => item.id === categoryId)?.name ?? "" },
+      { id: id(), role: "assistant", text: question.salary },
+    ] }));
+  }
+  function chooseBasis(basis: "gross" | "net") {
+    setIntake((previous) => ({ ...previous, salaryBasis: basis, stage: "bank" }));
+    say(question.bank);
   }
   function answer(text: string) {
-    setLines((l) => [...l, { id: id(), role: "user", text }]);
-    const value = parseAmount(text);
-    if (value === null) {
-      say("تعذر قراءة القيمة. يرجى إدخال رقم صحيح، مثل 12000.");
+    if (stage === "category" || stage === "products") {
+      say("يرجى الاختيار من البطاقات أدناه."); return;
+    }
+    setIntake((previous) => ({ ...previous, lines: [...previous.lines, { id: id(), role: "user", text }] }));
+    if (stage === "salaryBasis") {
+      const basis = parseSalaryBasis(text);
+      if (basis) chooseBasis(basis); else say("هل الراتب قبل خصم التأمينات الاجتماعية أم بعده؟");
       return;
     }
+    if (stage === "result") return;
+    const value = parseAmount(text);
+    if (value === null) { say("تعذر قراءة القيمة. يرجى إدخال رقم صحيح، مثل 12000."); return; }
     if (stage === "salary") {
-      setAnswers((a) => ({ ...a, salary: value }));
-      setStage("bank");
-      say(ask.bank);
+      if (value <= 0) { say("يجب أن يكون الراتب أكبر من صفر."); return; }
+      const basis = parseSalaryBasis(text);
+      setIntake((previous) => ({ ...previous, answers: { ...previous.answers, salary: value }, salaryBasis: basis, stage: basis ? "bank" : "salaryBasis" }));
+      say(basis ? question.bank : "هل المبلغ قبل خصم التأمينات الاجتماعية أم بعده؟");
     } else if (stage === "bank") {
-      setAnswers((a) => ({ ...a, bankInstallments: value }));
-      setStage("amount");
-      say(ask.amount);
+      setIntake((previous) => ({ ...previous, answers: { ...previous.answers, bankInstallments: value }, stage: "amount" }));
+      say(question.amount);
     } else if (stage === "amount") {
-      if (value <= 0) return say("يجب أن يكون المبلغ أكبر من صفر.");
-      const next = { ...answers, amount: value };
-      setAnswers(next);
-      if (needsDuration(product)) {
-        setStage("months");
-        say(ask.months);
-      } else finish(next);
+      if (value <= 0) { say("يجب أن يكون المبلغ أكبر من صفر."); return; }
+      const needsMonths = categoryId !== "auto";
+      setIntake((previous) => ({ ...previous, answers: { ...previous.answers, amount: value }, stage: needsMonths ? "months" : "result" }));
+      say(needsMonths ? `ما مدة السداد المفضلة بالأشهر؟ (بين 12 و${categoryId === "estate" ? 300 : 60})` : "فيما يلي تقييمك الأولي.");
     } else if (stage === "months") {
-      const l = durationLimits(product);
-      if (!Number.isInteger(value) || (l && (value < l.min || value > l.max)))
-        return say(`اختاري مدة بالأشهر${l ? ` بين ${l.min} و${l.max}` : ""}.`);
-      finish({ ...answers, months: value });
+      const max = categoryId === "estate" ? 300 : 60;
+      if (!Number.isInteger(value) || value < 12 || value > max) { say(`اختاري مدة بالأشهر بين 12 و${max}.`); return; }
+      setIntake((previous) => ({ ...previous, answers: { ...previous.answers, months: value }, stage: "result" }));
+      say("فيما يلي تقييمك الأولي.");
     }
   }
-  function finish(final: PreAnswers) {
-    setAnswers(final);
-    setStage("result");
-    say("فيما يلي تقييمك الأولي.");
-  }
-  const result =
-    stage === "result"
-      ? preliminaryAssessment(answers, product, draft.profile.rate, draft.profile.threshold)
-      : null;
+  const indicators = categoryIndicators(answers, salaryBasis);
   const active = !intake.paused && stage !== "idle" && stage !== "closed";
-  const card =
-    stage === "result" && result ? (
-      <div className="panel space-y-2">
-        <p className="font-semibold">تقييم مبدئي — {product.name}</p>
-        {[
-          ["الراتب الإجمالي", `${money(answers.salary)} ر.س`],
-          ["أقساط البنوك الحالية", `${money(answers.bankInstallments)} ر.س`],
-          ["المبلغ المطلوب", `${money(answers.amount)} ر.س`],
-          ...(answers.months ? [["المدة", `${answers.months} شهرًا`]] : []),
-          [
-            "القسط التقديري",
-            result.monthly === null ? "غير متاح — يلزم تسعير معتمد" : `${money(result.monthly)} ر.س`,
-          ],
-          [
-            "نسبة الاستقطاع المتوقعة",
-            result.dbr === null ? "غير متاح" : `${result.dbr.toFixed(1)}% من حد ${result.threshold}%`,
-          ],
-          ["القسط الإضافي المتاح ضمن الحد", `${money(result.capacity)} ر.س`],
-        ].map(([k, v]) => (
-          <div key={k} className="flex justify-between gap-3 border-b border-border py-1.5">
-            <span className="text-muted-foreground">{k}</span>
-            <strong>{v}</strong>
-          </div>
-        ))}
-        <p className="font-semibold text-primary">{result.status}</p>
-        <p className="text-sm text-muted-foreground">
-          تقدير أولي بمعدل افتراضي {result.rate}% وفق معادلات المرجع، دون المصاريف والالتزامات غير
-          البنكية. يمكنك استكمال البيانات للحصول على تقييم مفصل.
-        </p>
-        <div className="flex flex-wrap gap-2 pt-2">
-          <Button
-            onClick={() => {
-              setDraft(draftFromPreAssessment(draft, answers, product.id));
-              setStage("closed");
-              void navigate({ to: "/assessment" });
-            }}
-          >
-            متابعة طلب التمويل
-          </Button>
-          <Button variant="outline" onClick={() => start(undefined, product.id)}>
-            تعديل المعلومات
-          </Button>
-          <Button
-            variant="ghost"
-            onClick={() => {
-              setStage("closed");
-              say("يمكنك متابعة طلب التمويل في الوقت المناسب لك.");
-            }}
-          >
-            ليس الآن
-          </Button>
-        </div>
+  const card = intake.paused ? null : stage === "category" ? (
+    <div role="group" aria-label="نوع التمويل" className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-3">
+      {categories.map((item) => {
+        const Icon = categoryIcon[item.id];
+        return <Button key={item.id} type="button" variant="outline" className="h-auto min-h-24 min-w-0 flex-col gap-2 whitespace-normal px-2 py-3 text-center" onClick={() => chooseCategory(item.id)}><Icon className="h-6 w-6 shrink-0" /><span>{item.name}</span></Button>;
+      })}
+    </div>
+  ) : stage === "salaryBasis" ? (
+    <div role="group" aria-label="نوع الراتب" className="flex flex-wrap gap-2">
+      <Button type="button" variant="outline" onClick={() => chooseBasis("gross")}>قبل خصم التأمينات</Button>
+      <Button type="button" variant="outline" onClick={() => chooseBasis("net")}>بعد خصم التأمينات</Button>
+    </div>
+  ) : stage === "result" && category ? (
+    <section className="space-y-3 rounded-md border border-border p-3" aria-label="التقييم المبدئي">
+      <h3 className="font-semibold">تقييم مبدئي — {category.name}</h3>
+      <dl className="space-y-2">
+        {[[salaryBasis === "net" ? "الراتب بعد التأمينات" : "الراتب قبل التأمينات", `${money(answers.salary)} ر.س`], ["أقساط البنوك الأخرى", `${money(answers.bankInstallments)} ر.س`], ["المبلغ المطلوب", `${money(answers.amount)} ر.س`], ...(answers.months ? [["مدة السداد المفضلة", `${answers.months} شهرًا`]] : []), ["نسبة الأقساط الحالية إلى إجمالي الراتب", indicators.dbr === null ? "غير متاحة — يلزم إجمالي الراتب قبل التأمينات" : `${indicators.dbr.toFixed(1)}%`]].map(([label, value]) => <div key={label} className="flex flex-wrap justify-between gap-2 border-b border-border py-1"><dt className="text-muted-foreground">{label}</dt><dd className="font-semibold">{value}</dd></div>)}
+      </dl>
+      <p className="text-sm text-muted-foreground">هذا التقييم مبدئي وليس قرارًا تمويليًا نهائيًا. لم يُحدد منتج أو عرض تسعير؛ لا يمكن حساب قسط المنتج أو المبلغ المؤهل الآن.</p>
+      <p className="text-sm text-muted-foreground">يلزم للتقييم المفصل: {salaryBasis === "net" ? "إجمالي الراتب قبل التأمينات، " : ""}تفاصيل الدخل والمصاريف والالتزامات الأخرى، ومدة السداد وتسعير المنتج المختار.</p>
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" onClick={() => { setFilter(""); setStage("products"); }}>متابعة طلب التمويل</Button>
+        <Button type="button" variant="outline" onClick={() => chooseCategory(category.id)}>تعديل المعلومات</Button>
+        <Button type="button" variant="ghost" onClick={() => setStage("closed")}>ليس الآن</Button>
       </div>
-    ) : null;
+    </section>
+  ) : stage === "products" && category ? (
+    <section aria-label="منتجات التمويل" className="space-y-3">
+      <h3 className="font-semibold">اختيار المنتج — {category.name}</h3>
+      <label className="flex items-center gap-2"><Search className="h-4 w-4 shrink-0" /><input className="field min-w-0" aria-label="البحث في منتجات التمويل" placeholder="اسم المنتج" value={filter} onChange={(event) => setFilter(event.target.value)} /></label>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {products.filter((product) => product.category === categoryId && product.name.includes(filter)).map((product) => <Button key={product.id} type="button" variant="outline" className="h-auto min-w-0 flex-col items-start gap-1 whitespace-normal p-3 text-start" onClick={() => {
+          if (!salaryBasis) return;
+          setDraft(draftFromPreAssessment(draft, answers, product.id, salaryBasis));
+          setStage("closed");
+          void navigate({ to: "/assessment" });
+        }}><span className="font-semibold">{product.name}</span><span className="text-sm text-muted-foreground">{product.description} · {product.verification}</span></Button>)}
+      </div>
+      {products.filter((product) => product.category === categoryId && product.name.includes(filter)).length === 0 && <p className="text-muted-foreground">لا توجد منتجات مطابقة.</p>}
+      <Button type="button" variant="ghost" onClick={() => start()}>تغيير نوع التمويل</Button>
+    </section>
+  ) : null;
   return { active, stage, lines, start, answer, card };
 }

@@ -58,3 +58,4 @@ use the editor.
 
 <!-- AGENT-MEMORY:END -->
 - Run the conversational financing pre-assessment as a deterministic client flow using reference formulas (never the model), prefilling only answered wizard fields and leaving unknowns blank.
+- Keep category intake unpriced until explicit catalog selection after assessment; preserve gross/net salary basis and keep the detailed draft outside the chat lifecycle so chat exit cannot discard it.
