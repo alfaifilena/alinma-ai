@@ -51,6 +51,8 @@
 - [x] Cloud persistence and profile/role schema; demo session access controls
 - [x] Desktop/mobile browser checks and financial-rule tests
 
+- [x] Conversational financing pre-assessment and five-step application wizard
+
 ## Remaining limitations
 
 - Production account login and cross-device access are not implemented; demo identity is bound to this browser's private cookie.

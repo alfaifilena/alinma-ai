@@ -53,3 +53,4 @@ use the editor.
 - Keep conversation messages separate from transaction records; persist app/chat origin on pending actions and ledgers, default legacy actions to app, and append confirmation/results only from the stored chat origin so shared confirmation UI cannot change provenance.
 
 <!-- AGENT-MEMORY:END -->
+- Run the conversational financing pre-assessment as a deterministic client flow using reference formulas (never the model), prefilling only answered wizard fields and leaving unknowns blank.

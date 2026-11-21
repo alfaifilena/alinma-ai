@@ -11,6 +11,8 @@ export type FinancingDraft = {
   property: string;
   calculated: boolean;
   chosenMonths: number | null;
+  wizardStep?: number;
+  prefilled?: string[];
 };
 
 export function financingErrors(draft: FinancingDraft, product: Product) {
@@ -46,4 +48,24 @@ export function editFinancingDraft(
   change: Partial<FinancingDraft>,
 ): FinancingDraft {
   return { ...draft, ...change, calculated: false, chosenMonths: null };
+}
+
+export const wizardSteps = [
+  "معلوماتك الوظيفية",
+  "الدخل الشهري",
+  "الالتزامات المالية",
+  "المصاريف الشهرية",
+  "مراجعة المعلومات",
+] as const;
+
+/** Maps a validation key to the wizard section that owns the field. */
+export function stepOfField(key: string) {
+  if (/^(basic|housing|transport|allowances|gross|net|extra)$/.test(key)) return 2;
+  if (/^(bank|otherBank|employerLoan|familyLoan|otherLoan)$/.test(key)) return 3;
+  if (key.startsWith("expenses.") || key === "oneTime") return 4;
+  return 1;
+}
+
+export function stepErrors(errors: Record<string, string>, step: number) {
+  return Object.fromEntries(Object.entries(errors).filter(([k]) => stepOfField(k) === step));
 }

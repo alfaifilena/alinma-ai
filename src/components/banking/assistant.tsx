@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from "react";
-import { Link } from "@tanstack/react-router";
-import { Mic, ArrowUpLeft } from "lucide-react";
+import { useSearch } from "@tanstack/react-router";
+import { Mic } from "lucide-react";
+import { useFinancingIntake } from "./financing-intake";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -45,6 +46,15 @@ export function Assistant() {
   const ref = useRef<HTMLTextAreaElement>(null);
   const abort = useRef<AbortController | null>(null);
   const recognition = useRef<Recognition | null>(null);
+  const search = useSearch({ from: "/assistant" });
+  const intake = useFinancingIntake(search.product);
+  const started = useRef(false);
+  useEffect(() => {
+    if (search.flow === "financing" && !started.current) {
+      started.current = true;
+      intake.start(undefined, search.product);
+    }
+  }, [search.flow, search.product]);
   useEffect(() => {
     ref.current?.focus();
     return () => {
@@ -57,6 +67,16 @@ export function Assistant() {
   }, [state.messages, status]);
   async function send(value: string) {
     if (!value.trim() || status === "submitted" || status === "streaming") return;
+    if (intake.active) {
+      setText("");
+      intake.answer(value);
+      return;
+    }
+    if (/تمويل|سياره|شقه|قرض|بيت|عقار/.test(normalizeArabic(value).replace(/ة/g, "ه"))) {
+      setText("");
+      intake.start(value);
+      return;
+    }
     const user: BankMessage = {
       id: crypto.randomUUID(),
       role: "user",
@@ -164,7 +184,7 @@ export function Assistant() {
       <div className="chat-layout">
         <Conversation>
           <ConversationContent className="gap-6 px-1">
-            {messages.length === 0 && (
+            {messages.length === 0 && intake.lines.length === 0 && (
               <div className="py-8 text-center">
                 <h3 className="text-2xl font-medium">
                   أهلًا {state.name.split(" ")[0]}، كيف أقدر أساعدك؟
@@ -234,14 +254,14 @@ export function Assistant() {
                     مراجعة دفع {b.name}
                   </Button>
                 ))}
-            {status === "ready" && /سيار|تمويل|شقة/.test(lastUser) && (
-              <Button asChild variant="outline">
-                <Link to="/financing">
-                  خيارات التمويل والتقييم
-                  <ArrowUpLeft />
-                </Link>
-              </Button>
-            )}
+            {intake.lines.map((m) => (
+              <Message from={m.role} key={m.id}>
+                <MessageContent>
+                  <MessageResponse>{m.text}</MessageResponse>
+                </MessageContent>
+              </Message>
+            ))}
+            {intake.card}
           </ConversationContent>
           <ConversationScrollButton />
         </Conversation>
