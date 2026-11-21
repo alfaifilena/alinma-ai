@@ -6,6 +6,7 @@ export const intakeSchema = z.object({
   answers: z.object({ salary: z.number().nullable(), bankInstallments: z.number().nullable(), amount: z.number().nullable(), months: z.number().nullable() }),
   lines: z.array(z.object({ id: z.string(), role: z.enum(["user", "assistant"]), text: z.string() })),
   productId: z.string(),
+  paused: z.boolean().optional(),
 });
 export type IntakeState = z.infer<typeof intakeSchema>;
 export const newIntake = (): IntakeState => ({ stage: "idle", answers: { salary: null, bankInstallments: null, amount: null, months: null }, lines: [], productId: "" });

@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { useSearch } from "@tanstack/react-router";
-import { Mic } from "lucide-react";
+import { Mic, LayoutGrid, ChevronUp } from "lucide-react";
+import { ChatQuickActions, type ChatQuickAction } from "./chat-quick-actions";
 import { useStickToBottomContext } from "use-stick-to-bottom";
 import { useChatSession } from "./chat-session";
 import { useFinancingIntake } from "./financing-intake";
@@ -46,7 +47,8 @@ function ScrollAfterSend({ revision }: { revision: number }) {
 }
 export function Assistant() {
   const { state, refresh, act, busy } = useBank();
-  const { messages, setMessages, sessionId } = useChatSession();
+  const { messages, setMessages, sessionId, setIntake } = useChatSession();
+  const [quickActionsOpen, setQuickActionsOpen] = useState<boolean | null>(null);
   const [scrollRevision, setScrollRevision] = useState(0);
   const layout = useRef<HTMLDivElement>(null);
   const [text, setText] = useState("");
@@ -91,15 +93,16 @@ export function Assistant() {
       window.removeEventListener("resize", resize);
     };
   }, []);
-  async function send(value: string) {
+  async function send(value: string, fromQuickAction = false) {
     if (!value.trim() || status === "submitted" || status === "streaming") return;
+    setQuickActionsOpen(false);
     setScrollRevision((previous) => previous + 1);
-    if (intake.active) {
+    if (intake.active && !fromQuickAction) {
       setText("");
       intake.answer(value);
       return;
     }
-    if (/تمويل|سياره|شقه|قرض|بيت|عقار/.test(normalizeArabic(value).replace(/ة/g, "ه"))) {
+    if (!fromQuickAction && /تمويل|سياره|شقه|قرض|بيت|عقار/.test(normalizeArabic(value).replace(/ة/g, "ه"))) {
       setText("");
       intake.start(value);
       return;
@@ -167,6 +170,21 @@ export function Assistant() {
       ref.current?.focus({ preventScroll: true });
     }
   }
+  function selectQuickAction(action: ChatQuickAction) {
+    if (status === "submitted" || status === "streaming") return;
+    setQuickActionsOpen(false);
+    if (action.id === "financing") {
+      setScrollRevision((previous) => previous + 1);
+      setText("");
+      if (intake.stage !== "idle" && intake.stage !== "closed") {
+        setIntake((previous) => ({ ...previous, paused: false }));
+      } else intake.start(action.prompt);
+      return;
+    }
+    // A different service pauses intake without deleting answered financing fields.
+    setIntake((previous) => ({ ...previous, paused: true }));
+    void send(action.prompt, true);
+  }
   function voice() {
     const windowWithSpeech = window as typeof window & {
       SpeechRecognition?: new () => Recognition;
@@ -209,34 +227,33 @@ export function Assistant() {
           b.name.split(" ").some((n) => normalized.includes(normalizeArabic(n))),
       )
     : [];
+  const emptyConversation = messages.length === 0 && intake.lines.length === 0;
+  const showQuickActions = quickActionsOpen ?? emptyConversation;
+  const responding = status === "submitted" || status === "streaming";
   return (
     <>
       <Heading title="المساعد الذكي" />
-      <div className="chat-layout" ref={layout}>
+      <div className="chat-layout" ref={layout} data-services-open={showQuickActions}>
+        <div className="chat-services">
+          {emptyConversation && <p className="chat-welcome">مرحبًا {state.name.split(" ")[0]}، كيف يمكنني مساعدتك؟</p>}
+          {showQuickActions ? (
+            <>
+              {!emptyConversation && (
+                <Button type="button" variant="ghost" size="sm" className="chat-services-toggle" aria-expanded="true" onClick={() => setQuickActionsOpen(false)}>
+                  <LayoutGrid />الخدمات السريعة<ChevronUp />
+                </Button>
+              )}
+              <ChatQuickActions onAction={selectQuickAction} disabled={responding || busy} />
+            </>
+          ) : (
+            <Button type="button" variant="ghost" size="sm" className="chat-services-toggle" aria-expanded="false" onClick={() => setQuickActionsOpen(true)}>
+              <LayoutGrid />الخدمات السريعة
+            </Button>
+          )}
+        </div>
         <Conversation className="min-h-0" initial="instant" resize="instant">
           <ScrollAfterSend revision={scrollRevision} />
           <ConversationContent className="gap-6 px-1">
-            {messages.length === 0 && intake.lines.length === 0 && (
-              <div className="py-8 text-center">
-                <h3 className="text-2xl font-medium">
-                  مرحبًا {state.name.split(" ")[0]}، كيف يمكنني مساعدتك؟
-                </h3>
-                <p className="my-4 text-sm text-muted-foreground">خطوتك المالية تبدأ بكلمة.</p>
-                <div className="mx-auto mt-7 flex max-w-xl flex-wrap justify-center gap-2">
-                  {[
-                    "ما رصيد حسابي الحالي؟",
-                    "حوّلي 500 ريال إلى محمد",
-                    "سددي فاتورة الكهرباء",
-                    "أرغب في تمويل شخصي",
-                    "ما المبلغ المتاح للادخار؟",
-                  ].map((prompt) => (
-                    <Button key={prompt} variant="outline" size="sm" onClick={() => send(prompt)}>
-                      {prompt}
-                    </Button>
-                  ))}
-                </div>
-              </div>
-            )}
             {messages.map((m) => (
               <Message from={m.role} key={m.id}>
                 <MessageContent>

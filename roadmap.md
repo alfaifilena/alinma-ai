@@ -1,5 +1,9 @@
 # Alinma Smart AI
 
+- [x] Consolidate prototype disclosure into one accessible application notice and remove repeated customer disclaimers
+- [x] Add six compact assistant actions with collapse/reopen and existing workflows only
+- [x] Verify all actions, confirmation safeguards, context preservation, four mobile widths and desktop in both themes
+
 - [x] Diagnose and repair read-only financing calculation/results navigation without weakening action permissions
 - [x] Keep chat and conversational intake temporary per session; preserve all banking records
 - [x] Apply professional Arabic, container-only chat scrolling and a single-row financing stepper

@@ -28,6 +28,19 @@ describe("temporary chat lifecycle", () => {
     expect(current?.messages).toEqual([]);
     expect(current?.intake.stage).toBe("idle");
   });
+  it("switching quick services pauses financing without erasing answers or conversation", async () => {
+    render(<ChatSessionProvider sessionId="one" customer="A" delivery={[]}><Observer /></ChatSessionProvider>);
+    act(() => {
+      current?.setMessages([message]);
+      current?.setIntake((previous) => ({ ...previous, stage: "bank", answers: { ...previous.answers, salary: 15000 }, paused: true }));
+    });
+    await waitFor(() => expect(current?.intake.paused).toBe(true));
+    expect(current?.intake.answers.salary).toBe(15000);
+    expect(current?.messages[0]?.id).toBe("session-message");
+    act(() => current?.setIntake((previous) => ({ ...previous, paused: false })));
+    expect(current?.intake.stage).toBe("bank");
+    expect(current?.intake.answers.salary).toBe(15000);
+  });
   it("strips all account conversations without modifying banking records", () => {
     const state = structuredClone(initialState);
     state.messages = [message];

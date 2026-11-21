@@ -288,7 +288,6 @@ export function FinancingResults() {
             {submitted}
           </p>
           <span className="status">بانتظار مراجعة الموظف</span>
-          <p className="text-xs text-muted-foreground">إرسال الطلب لا يمثل موافقة ائتمانية.</p>
           <Button asChild>
             <Link to="/requests" onClick={() => setSubmitted("")}>
               متابعة الطلب
@@ -302,7 +301,7 @@ export function FinancingResults() {
           <FinancingProgress step={3} />
           <DialogTitle>تقرير التقييم المالي الأولي</DialogTitle>
           <DialogDescription>
-            تقييم أولي، وليس موافقة أو تحليلًا ائتمانيًا رسميًا.
+            راجعي بيانات التقييم قبل إرسال الطلب إلى الموظف المختص.
           </DialogDescription>
           <h3 className="font-medium">{selected.name}</h3>
           <p className="text-sm">

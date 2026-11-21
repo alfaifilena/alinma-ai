@@ -47,6 +47,7 @@ use the editor.
 - Keep the temporary conversation and financing intake in the shared session provider keyed by a server-issued session cookie; rotate only that cookie on session end so durable banking identity and records survive.
 - Calculate validated financing drafts locally with the shared deterministic assessment before navigating; only scenario persistence and application submission require the customer role.
 - Bound the assistant to the visual viewport and scroll its conversation container; explicit sends resume following after manual upward scrolling.
+- Dispatch assistant quick actions through existing chat reads and deterministic financing intake; pause rather than erase intake when switching services, preserving confirmation-only money movement.
 - Render banking pages through the root provider and shared shell; route layouts must render Outlet so financing detail pages remain reachable.
 - Keep financing intake drafts customer-scoped in a shared browser provider, separate from the confirmed server profile; edit invalidates results and selection, and only validated intake opens the results route, preserving reference calculations and employee submission actions.
 - Render secondary-page back arrows in the shared shell, using positive router history indexes or typed parent links; confirmation arrows only dismiss their view so navigation never mutates banking state.

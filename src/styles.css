@@ -900,16 +900,33 @@
 .chat-layout { height: var(--chat-height, calc(100dvh - 300px)); min-height: 0; overflow: hidden; }
 .chat-layout > [role="log"] { min-height: 0; }
 .chat-composer { position: relative; bottom: auto; flex-shrink: 0; margin-top: 12px; }
-.app-disclosure { color: var(--muted-foreground); font-size: var(--type-secondary); margin-bottom: 12px; }
+.app-notice-access { display: flex; justify-content: flex-end; margin-bottom: 4px; }
+.app-notice-access button { color: var(--muted-foreground); }
+.chat-services { flex-shrink: 0; padding-bottom: 12px; }
+.chat-welcome { margin-bottom: 12px; text-align: center; }
+.chat-quick-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; max-width: 540px; margin-inline: auto; }
+.bank-shell .chat-quick-action { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 6px; min-width: 0; height: 88px; padding: 8px 6px; border-radius: 8px; background: var(--card); color: var(--primary); font-size: 14px; line-height: 1.5; }
+.bank-shell .chat-quick-action span { font-size: 14px; line-height: 1.5; white-space: normal; overflow-wrap: normal; max-width: 100%; }
+.bank-shell .chat-quick-action svg { width: 24px; height: 24px; flex-shrink: 0; }
+.bank-shell .chat-quick-action:hover { background: var(--accent); color: var(--accent-foreground); }
+.chat-services-toggle { gap: 6px; margin-bottom: 4px; }
+@media (max-width: 349px) {
+  .chat-quick-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bank-shell .chat-quick-action { height: 64px; gap: 4px; padding-block: 4px; }
+  .bank-shell .chat-quick-action svg { width: 22px; height: 22px; }
+  .chat-welcome { display: none; }
+  .chat-layout[data-services-open="true"] .chat-composer textarea { min-height: 32px; max-height: 32px; }
+  .bank-shell .chat-services-toggle { min-height: 32px; padding-block: 2px; }
+}
 .financing-progress { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; margin-bottom: 28px; padding-bottom: 20px; border-bottom: 1px solid var(--border); }
 .financing-progress li { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; white-space: nowrap; }
 .financing-progress li + li::before { content: ""; height: 1px; flex: 1; min-width: 8px; margin-inline-end: 4px; background: var(--border); }
 .financing-progress-number { display: grid; place-items: center; width: 24px; height: 24px; flex-shrink: 0; border: 1px solid currentColor; border-radius: 50%; }
 .financing-progress [aria-current="step"] { font-weight: 600; }
-.bank-shell[data-chat-keyboard="true"] :is(.bank-header, .app-disclosure, .page-heading, .bottom-nav),
+.bank-shell[data-chat-keyboard="true"] :is(.bank-header, .app-notice-access, .page-heading, .bottom-nav),
 .bank-shell[data-chat-keyboard="true"] .page-body > .mb-3 { display: none; }
 @media (max-width: 640px) and (max-height: 520px) {
-  .bank-shell:has(.chat-layout) :is(.bank-header, .app-disclosure, .page-heading, .bottom-nav),
+  .bank-shell:has(.chat-layout) :is(.bank-header, .app-notice-access, .page-heading, .bottom-nav),
   .bank-shell:has(.chat-layout) .page-body > .mb-3 { display: none; }
 }
 .bottom-nav a { font-size: 14px; font-weight: 500; }

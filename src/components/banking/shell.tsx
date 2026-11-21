@@ -17,6 +17,7 @@ import {
   Leaf,
   ArrowUpLeft,
   LogOut,
+  Info,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -56,16 +57,13 @@ export function BankingShell({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const [search, setSearch] = useState(false);
   const [term, setTerm] = useState("");
+  const [disclosure, setDisclosure] = useState(false);
   return (
     <div className="bank-shell" dir="rtl">
       <aside className="bank-sidebar">
         <Link to="/" aria-label="الإنماء الذكي">
           <Brand />
         </Link>
-        <div className="mt-6 flex items-center gap-2 px-3">
-          <span className="h-1.5 w-1.5 rounded-full bg-success" />
-          <span className="text-[10px] text-muted-foreground">نموذج تجريبي للهاكاثون</span>
-        </div>
         <nav className="sidebar-menu">
           {navigation.map((n) => (
             <Button
@@ -99,12 +97,6 @@ export function BankingShell({ children }: { children: ReactNode }) {
                 الملف الشخصي
               </Link>
             </Button>
-          </div>
-          <div className="demo-note">
-            <ShieldCheck className="mx-auto mb-2 h-5 w-5" />
-            لا تُنفذ معاملات مصرفية حقيقية أو موافقات رسمية
-            <br />
-            ليس منتجًا رسميًا لمصرف الإنماء
           </div>
         </div>
       </aside>
@@ -160,7 +152,12 @@ export function BankingShell({ children }: { children: ReactNode }) {
           </div>
         </header>
         <main className="page-body">
-          <p className="app-disclosure">نموذج غير رسمي: لا معاملات مصرفية حقيقية ولا موافقات تمويلية رسمية، ولا يمثل مصرف الإنماء.</p>
+          <div className="app-notice-access">
+            <Button type="button" variant="ghost" size="sm" onClick={() => setDisclosure(true)} aria-label="حول التطبيق — الإفصاح" title="حول التطبيق — الإفصاح">
+              <Info aria-hidden="true" />
+              حول التطبيق
+            </Button>
+          </div>
           {path !== "/" && <div className="mb-3 flex justify-start"><BackArrow /></div>}
           {children}
         </main>
@@ -173,6 +170,15 @@ export function BankingShell({ children }: { children: ReactNode }) {
           </Link>
         ))}
       </nav>
+      <Dialog open={disclosure} onOpenChange={setDisclosure}>
+        <DialogContent dir="rtl">
+          <DialogTitle>حول التطبيق</DialogTitle>
+          <DialogDescription className="leading-8">
+            الإنماء الذكي نموذج أولي لعرض تجربة مصرفية. جميع العمليات والأرصدة المعروضة محاكاة، ولا تُنفذ معاملات مالية حقيقية أو موافقات تمويلية رسمية. التطبيق ليس خدمة رسمية لمصرف الإنماء ولا يمثل المصرف.
+          </DialogDescription>
+          <Button type="button" onClick={() => setDisclosure(false)}>إغلاق</Button>
+        </DialogContent>
+      </Dialog>
       <Dialog open={search} onOpenChange={setSearch}>
         <DialogContent dir="rtl">
           <DialogTitle>ابحثي في خدماتك</DialogTitle>

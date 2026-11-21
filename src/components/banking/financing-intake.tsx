@@ -52,6 +52,7 @@ export function useFinancingIntake(initialProduct?: string) {
     })(),
   };
   function start(userText?: string, product?: string) {
+    update("paused", false);
     if (product) setProductId(product);
     const chosen = products.find((p) => p.id === (product || productId || draft.productId));
     setAnswers(empty);
@@ -105,7 +106,7 @@ export function useFinancingIntake(initialProduct?: string) {
     stage === "result"
       ? preliminaryAssessment(answers, product, draft.profile.rate, draft.profile.threshold)
       : null;
-  const active = stage !== "idle" && stage !== "closed";
+  const active = !intake.paused && stage !== "idle" && stage !== "closed";
   const card =
     stage === "result" && result ? (
       <div className="panel space-y-2">
@@ -133,7 +134,7 @@ export function useFinancingIntake(initialProduct?: string) {
         <p className="font-semibold text-primary">{result.status}</p>
         <p className="text-sm text-muted-foreground">
           تقدير أولي بمعدل افتراضي {result.rate}% وفق معادلات المرجع، دون المصاريف والالتزامات غير
-          البنكية. ليس موافقة تمويلية؛ القرار النهائي للموظف المختص.
+          البنكية. يمكنك استكمال البيانات للحصول على تقييم مفصل.
         </p>
         <div className="flex flex-wrap gap-2 pt-2">
           <Button
