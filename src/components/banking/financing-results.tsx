@@ -137,7 +137,7 @@ export function FinancingResults() {
               </p>
               <p>
                 الأهلية: تجاوز عند دخل ≤ 0 أو نسبة أعلى من الحد؛ حدي عند فائض سالب أو نسبة أعلى من
-                88% من الحد؛ وإلا مؤهل وفق الحساب التجريبي.
+                88% من الحد؛ وإلا مؤهل وفق التقييم الحسابي الأولي.
               </p>
             </details>
             <div className="mt-4">
@@ -162,6 +162,12 @@ export function FinancingResults() {
       </section>
       <section className="py-8" aria-label="سيناريوهات مدة السداد">
         <Heading title="قارني السيناريوهات" subtitle={selected.name} />
+        {state.demoRole !== "customer" && (
+          <div className="mb-5 border-b border-border pb-4">
+            <p className="mb-3 text-sm">يمكنك عرض الحسابات. لاختيار سيناريو وإرسال طلب، انتقلي إلى حساب العميلة.</p>
+            <Button disabled={busy} onClick={() => act({ kind: "role", role: "customer" })}>الانتقال إلى حساب العميلة</Button>
+          </div>
+        )}
         <p className="mb-5 text-xs leading-7 text-muted-foreground">
           نفس المبلغ والدخل والالتزامات والمعدل؛ تختلف مدة السداد فقط. الأقساط مشتقة من نموذج
           الإطفاء في المرجع، وليست عرضًا مصرفيًا.
@@ -238,7 +244,7 @@ export function FinancingResults() {
                     )}
                     <Button
                       variant={chosen ? "default" : "outline"}
-                      disabled={busy || !r.pricingAvailable}
+                      disabled={busy || state.demoRole !== "customer" || !r.pricingAvailable}
                       onClick={() => selectScenario(scenario)}
                     >
                       {chosen ? "الخيار المحدد" : "اختيار هذا الخيار"}
@@ -252,7 +258,7 @@ export function FinancingResults() {
       </section>
       <Button
         className="mb-8 w-full"
-        disabled={busy || (scenarios.length > 0 && chosenMonths === null)}
+        disabled={busy || state.demoRole !== "customer" || (scenarios.length > 0 && chosenMonths === null)}
         onClick={async () => {
           const scenario = scenarios.find((item) => item.months === chosenMonths);
           if (scenarios.length > 0 && !scenario) return;
@@ -282,7 +288,7 @@ export function FinancingResults() {
             {submitted}
           </p>
           <span className="status">بانتظار مراجعة الموظف</span>
-          <p className="text-xs text-muted-foreground">طلب تجريبي فقط، وليس موافقة ائتمانية.</p>
+          <p className="text-xs text-muted-foreground">إرسال الطلب لا يمثل موافقة ائتمانية.</p>
           <Button asChild>
             <Link to="/requests" onClick={() => setSubmitted("")}>
               متابعة الطلب
@@ -296,7 +302,7 @@ export function FinancingResults() {
           <FinancingProgress step={3} />
           <DialogTitle>تقرير التقييم المالي الأولي</DialogTitle>
           <DialogDescription>
-            تقرير حسابي تجريبي، وليس موافقة أو تحليلًا ائتمانيًا رسميًا.
+            تقييم أولي، وليس موافقة أو تحليلًا ائتمانيًا رسميًا.
           </DialogDescription>
           <h3 className="font-medium">{selected.name}</h3>
           <p className="text-sm">

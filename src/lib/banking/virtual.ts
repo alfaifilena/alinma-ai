@@ -6,16 +6,18 @@ export function appendOperationChat(
   s: BankState,
   operation: NonNullable<BankState["pending"]>,
   stage: "confirmation" | "result",
+  chatSessionId?: string,
 ) {
   if (operation.initiated_from !== "chat") return;
+  if (chatSessionId && operation.chatSessionId !== chatSessionId) return;
   s.messages.push({
     id: stage === "result" ? operation.id : `${operation.id}-confirmation`,
     role: "assistant",
     parts: [{
       type: "text",
       text: stage === "confirmation"
-        ? `يرجى مراجعة وتأكيد العملية التجريبية: ${operation.label}، ${operation.amount} ريال. لم تُنفذ العملية بعد.`
-        : `اكتملت العملية التجريبية: ${operation.label}، ${operation.amount} ريال. الرصيد الجاري الآن ${s.balance} ريال، والادخار ${s.savings} ريال. المرجع ${operation.id.slice(0, 8)}.`,
+        ? `يرجى مراجعة وتأكيد العملية: ${operation.label}، ${operation.amount} ريال. لم تُنفذ العملية بعد.`
+        : `اكتملت العملية بنجاح: ${operation.label}، ${operation.amount} ريال. الرصيد الجاري الآن ${s.balance} ريال، والادخار ${s.savings} ريال. المرجع ${operation.id.slice(0, 8)}.`,
     }],
   });
 }
@@ -45,7 +47,7 @@ export function switchAccount(s: BankState, id: string) {
   Object.assign(s, s.accounts[id] ?? demoAccount(id));
   delete s.accounts[id];
 }
-export function executeVirtual(s: BankState, id: string, date: string) {
+export function executeVirtual(s: BankState, id: string, date: string, chatSessionId?: string) {
   if (s.executed.includes(id)) return false;
   const p = s.pending;
   if (!p || p.id !== id) throw new Error("انتهت صلاحية التأكيد");
@@ -53,7 +55,7 @@ export function executeVirtual(s: BankState, id: string, date: string) {
   if (p.kind === "card") {
     if (p.cardFrozen === undefined) throw new Error("يرجى تجديد تأكيد البطاقة");
     s.cardFrozen = p.cardFrozen;
-    appendOperationChat(s, p, "result");
+    appendOperationChat(s, p, "result", chatSessionId);
     s.executed.push(p.id);
     s.pending = null;
     s.notifications.unshift({
@@ -99,7 +101,7 @@ export function executeVirtual(s: BankState, id: string, date: string) {
       });
       target.notifications.unshift({
         id: p.id,
-        text: `تحويل تجريبي وارد بمبلغ ${p.amount} ريال`,
+        text: `تحويل وارد بمبلغ ${p.amount} ريال`,
         date,
       });
       s.accounts[targetId] = target;
@@ -123,6 +125,6 @@ export function executeVirtual(s: BankState, id: string, date: string) {
   });
   s.executed.push(p.id);
   s.pending = null;
-  appendOperationChat(s, p, "result");
+  appendOperationChat(s, p, "result", chatSessionId);
   return true;
 }

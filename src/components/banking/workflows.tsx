@@ -247,7 +247,7 @@ export function Cards() {
             {state.cardFrozen ? "إعادة تفعيل البطاقة" : "إيقاف البطاقة مؤقتًا"}
           </Button>
           <p className="text-xs text-muted-foreground">
-            تحكم تجريبي، لا يرتبط ببطاقة مصرفية حقيقية.
+            يمكنك إيقاف البطاقة مؤقتًا وإعادة تفعيلها بعد التأكيد.
           </p>
         </div>
       </div>
@@ -339,9 +339,9 @@ export function Savings() {
       </section>
       {analyzed && (
         <section className="py-7">
-          <span className="status">تحليل حسابي تجريبي</span>
+          <span className="status">تحليل القدرة على الادخار</span>
           <h3 className="mt-4 text-xl">
-            {safe > 0 ? "عندك فرصة آمنة للادخار" : "الأولوية الآن لتغطية مستحقاتك"}
+            {safe > 0 ? "تتوفر فرصة آمنة للادخار" : "الأولوية الآن لتغطية مستحقاتك"}
           </h3>
           <p className="my-4 text-sm text-muted-foreground">
             الفائض المتوقع: {money(safe)} ر.س بعد حجز المصاريف والمستحقات ومبلغ الأمان.
@@ -450,7 +450,7 @@ export function Requests() {
       {!state.applications.length ? (
         <div className="py-20 text-center">
           <CalendarClock className="mx-auto mb-4 h-10 w-10 text-muted-foreground" />
-          <h3 className="text-lg">ما عندك طلبات تمويل حتى الآن</h3>
+          <h3 className="text-lg">لا توجد طلبات تمويل حتى الآن</h3>
           <Button asChild className="mt-5">
             <Link to="/financing">اكتشفي خيارات التمويل</Link>
           </Button>
@@ -470,7 +470,7 @@ export function Requests() {
                 {money(a.amount)} ر.س · {a.months} شهرًا
               </p>
               <p className="text-xs text-muted-foreground">
-                {a.id} · {a.reason || "القرار النهائي لدى الموظف، جميع القرارات تجريبية."}
+                {a.id} · {a.reason || "القرار النهائي لدى الموظف المختص."}
               </p>
               <div className="mt-4 text-[11px] text-muted-foreground">
                 {a.audit.map((x, i) => (
@@ -489,7 +489,7 @@ export function Notifications() {
   const { state } = useBank();
   return (
     <>
-      <Heading title="الإشعارات" subtitle="آخر المستجدات في حسابك التجريبي." />
+      <Heading title="الإشعارات" subtitle="آخر المستجدات في حسابك." />
       {state.notifications.map((n) => (
         <div key={n.id} className="transaction">
           <div className="transaction-icon">
@@ -508,7 +508,7 @@ export function Profile() {
   const { state, act, busy } = useBank();
   return (
     <>
-      <Heading title="الملف الشخصي" subtitle="بيانات اصطناعية للتجربة، وليست سجلات عملاء حقيقية." />
+      <Heading title="الملف الشخصي" subtitle="معلومات الحساب والملف المالي." />
       <div className="max-w-xl space-y-6">
         <div className="flex items-center gap-4">
           <div className="grid h-16 w-16 place-items-center rounded-xl bg-cream">
@@ -516,10 +516,10 @@ export function Profile() {
           </div>
           <div>
             <h3 className="text-xl font-medium">{state.name}</h3>
-            <p className="text-xs text-muted-foreground">حساب تجريبي {state.customer}</p>
+            <p className="text-xs text-muted-foreground">الحساب {state.customer}</p>
           </div>
         </div>
-        <label className="field-label">اختيار الشخصية التجريبية</label>
+        <label className="field-label">اختيار الحساب</label>
         <select
           className="field"
           value={state.customer}
@@ -548,8 +548,7 @@ export function Profile() {
           ))}
         </div>
         <p className="text-xs leading-7 text-muted-foreground">
-          تغيير الشخصية يغيّر أرصدة التجربة والملف المالي، ولا يمس أموالًا حقيقية. البيانات محفوظة
-          ضمن جلسة الحساب التجريبي في Lovable Cloud.
+          يعرض اختيار الحساب أرصدته وملفه المالي، مع الحفاظ على سجلات الحسابات الأخرى.
         </p>
         <Button
           onClick={() =>

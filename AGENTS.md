@@ -43,7 +43,10 @@ use the editor.
 - Keep each demo customer's ledger in the same revision-checked session document so debit and recipient credit persist atomically; use browser-safe virtual operation functions for rule tests.
 - Compare three repayment durations of the selected product using the reference amortization helper and documented reference limits; persist chosen months and its calculated requested installment through the existing profile selection action so employee reports reproduce the scenario.
 - Demo role selection authorizes only synthetic hackathon actions and is never production bank employee authentication.
-- Use Gateway Responses streaming for the single account-backed assistant conversation, with read-only tools and separate visual confirmations for money movement.
+- Use Gateway Responses streaming with validated session-scoped client history, read-only tools and separate visual confirmations; never persist conversation text in the banking document.
+- Keep the temporary conversation and financing intake in the shared session provider keyed by a server-issued session cookie; rotate only that cookie on session end so durable banking identity and records survive.
+- Calculate validated financing drafts locally with the shared deterministic assessment before navigating; only scenario persistence and application submission require the customer role.
+- Bound the assistant to the visual viewport and scroll its conversation container; explicit sends resume following after manual upward scrolling.
 - Render banking pages through the root provider and shared shell; route layouts must render Outlet so financing detail pages remain reachable.
 - Keep financing intake drafts customer-scoped in a shared browser provider, separate from the confirmed server profile; edit invalidates results and selection, and only validated intake opens the results route, preserving reference calculations and employee submission actions.
 - Render secondary-page back arrows in the shared shell, using positive router history indexes or typed parent links; confirmation arrows only dismiss their view so navigation never mutates banking state.

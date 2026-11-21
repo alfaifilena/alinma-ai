@@ -1,5 +1,10 @@
 # Alinma Smart AI
 
+- [x] Diagnose and repair read-only financing calculation/results navigation without weakening action permissions
+- [x] Keep chat and conversational intake temporary per session; preserve all banking records
+- [x] Apply professional Arabic, container-only chat scrolling and a single-row financing stepper
+- [x] Verify complete financing submission, employee decision/readback, chat lifecycle and banking regressions
+
 - [x] Track app/chat operation origin without changing existing ledgers or conversations
 - [x] Restrict confirmation and result messages to assistant-initiated actions
 - [x] Test direct and chat transfers, persistence and updated account reads
@@ -47,7 +52,7 @@
 - [x] Shared 22-product catalog, detailed income assessment and comparisons
 - [x] Confirmed transfers, bills, cards, savings and payment protection
 - [x] Financing submission and employee review with audit history within the demo session
-- [x] Single-conversation Gateway assistant with server-stored demo account history
+- [x] Single-conversation Gateway assistant with temporary session-only history
 - [x] Cloud persistence and profile/role schema; demo session access controls
 - [x] Desktop/mobile browser checks and financial-rule tests
 

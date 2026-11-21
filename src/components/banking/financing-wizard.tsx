@@ -10,6 +10,7 @@ import { expenseFields, installment, money, type FinancialProfile } from "@/lib/
 import { durationLimits } from "@/lib/banking/scenarios";
 import {
   editFinancingDraft,
+  calculateFinancingDraft,
   financingErrors,
   stepErrors,
   stepOfField,
@@ -36,7 +37,9 @@ type FieldContext = {
 };
 const FieldCtx = createContext<FieldContext | null>(null);
 function Field({ k, label, hint, optional }: { k: NumKey; label: string; hint?: string; optional?: boolean }) {
-  const { p, errors, update, prefilled } = useContext(FieldCtx)!;
+  const context = useContext(FieldCtx);
+  if (!context) throw new Error("Field provider required");
+  const { p, errors, update, prefilled } = context;
   return (
     <label>
       <span className="field-label">
@@ -66,7 +69,9 @@ function Field({ k, label, hint, optional }: { k: NumKey; label: string; hint?: 
   );
 }
 function Select({ k, label, options }: { k: "sector" | "nationality" | "employerCategory"; label: string; options: string[] }) {
-  const { p, update } = useContext(FieldCtx)!;
+  const context = useContext(FieldCtx);
+  if (!context) throw new Error("Field provider required");
+  const { p, update } = context;
   return (
     <label>
       <span className="field-label">{label}</span>
@@ -80,10 +85,11 @@ function Select({ k, label, options }: { k: "sector" | "nationality" | "employer
 }
 
 export function Assessment({ product }: { product?: Product }) {
-  const { act, busy } = useBank();
+  const { busy } = useBank();
   const { draft, setDraft, ready } = useFinancingFlow();
   const navigate = useNavigate();
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [calculationError, setCalculationError] = useState("");
   useEffect(() => {
     if (ready && product && draft.productId !== product.id)
       setDraft((previous) => editFinancingDraft(previous, { productId: product.id }));
@@ -129,10 +135,13 @@ export function Assessment({ product }: { product?: Product }) {
       goTo(first);
       return;
     }
-    const data = await act({ kind: "selection", destination: selected.id, profile: full.profile });
-    if (!data) return;
-    setDraft({ ...full, calculated: true, chosenMonths: null });
-    await navigate({ to: "/financing/results" });
+    setCalculationError("");
+    try {
+      setDraft(calculateFinancingDraft(full, selected));
+      await navigate({ to: "/financing/results" });
+    } catch (error) {
+      setCalculationError(error instanceof Error ? error.message : "تعذر حساب الخيارات. يرجى المحاولة مجددًا.");
+    }
   }
   const breakdown = [p.basic, p.housing, p.transport, p.allowances];
   const breakdownSum = breakdown.every(Number.isFinite) ? breakdown.reduce((a, b) => a + b, 0) : null;
@@ -331,6 +340,7 @@ export function Assessment({ product }: { product?: Product }) {
         {Object.keys(errors).length > 0 && (
           <p role="alert" className="mt-4 text-destructive">أكملي الحقول المحددة قبل المتابعة.</p>
         )}
+        {calculationError && <p role="alert" className="mt-4 text-destructive">{calculationError}</p>}
         <div className="mt-7 flex gap-3">
           {step > 1 && (
             <Button type="button" variant="outline" className="flex-1" onClick={() => { setErrors({}); goTo(step - 1); }}>
@@ -348,7 +358,7 @@ export function Assessment({ product }: { product?: Product }) {
         </div>
       </form>
       <p className="mt-6 text-sm text-muted-foreground">
-        تُحفظ إجاباتك تلقائيًا. تفضلين البداية بالمحادثة؟{" "}
+        تُحفظ إجاباتك تلقائيًا. هل ترغبين في البدء بالمحادثة؟{" "}
         <Link className="text-primary underline" to="/assistant" search={{ flow: "financing" }}>تقييم مبدئي مع المساعد</Link>
       </p>
     </FieldCtx.Provider>

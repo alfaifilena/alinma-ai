@@ -1,6 +1,8 @@
 import { useState, useRef, useEffect } from "react";
 import { useSearch } from "@tanstack/react-router";
 import { Mic } from "lucide-react";
+import { useStickToBottomContext } from "use-stick-to-bottom";
+import { useChatSession } from "./chat-session";
 import { useFinancingIntake } from "./financing-intake";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -19,13 +21,13 @@ import {
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import { useBank } from "./provider";
 import { Heading } from "./shell";
-import { beneficiaries, type BankMessage } from "@/lib/banking/state";
+import { beneficiaries, messageSchema, type BankMessage } from "@/lib/banking/state";
 import { normalizeArabic } from "@/lib/banking/engine";
 import { z } from "zod";
 const eventSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("delta"), text: z.string() }),
   z.object({ type: z.literal("tool"), name: z.string() }),
-  z.object({ type: z.literal("done"), message: z.unknown() }),
+  z.object({ type: z.literal("done"), message: messageSchema }),
   z.object({ type: z.literal("error"), text: z.string() }),
 ]);
 interface Recognition {
@@ -37,9 +39,16 @@ interface Recognition {
   start: () => void;
   stop: () => void;
 }
+function ScrollAfterSend({ revision }: { revision: number }) {
+  const { scrollToBottom } = useStickToBottomContext();
+  useEffect(() => { if (revision) void scrollToBottom({ animation: "instant" }); }, [revision, scrollToBottom]);
+  return null;
+}
 export function Assistant() {
   const { state, refresh, act, busy } = useBank();
-  const [messages, setMessages] = useState<BankMessage[]>(state.messages);
+  const { messages, setMessages, sessionId } = useChatSession();
+  const [scrollRevision, setScrollRevision] = useState(0);
+  const layout = useRef<HTMLDivElement>(null);
   const [text, setText] = useState("");
   const [status, setStatus] = useState<"ready" | "submitted" | "streaming" | "error">("ready");
   const [listening, setListening] = useState(false);
@@ -50,23 +59,41 @@ export function Assistant() {
   const intake = useFinancingIntake(search.product);
   const started = useRef(false);
   useEffect(() => {
-    if (search.flow === "financing" && !started.current) {
+    if (search.flow === "financing" && !started.current && intake.stage === "idle") {
       started.current = true;
       intake.start(undefined, search.product);
     }
   }, [search.flow, search.product]);
   useEffect(() => {
-    ref.current?.focus();
+    ref.current?.focus({ preventScroll: true });
     return () => {
       abort.current?.abort();
       recognition.current?.stop();
     };
   }, []);
   useEffect(() => {
-    if (status === "ready") setMessages(state.messages);
-  }, [state.messages, status]);
+    const viewport = window.visualViewport;
+    const resize = () => {
+      if (!layout.current) return;
+      const height = viewport?.height ?? window.innerHeight;
+      const keyboard = height < window.innerHeight - 100;
+      layout.current.closest(".bank-shell")?.setAttribute("data-chat-keyboard", String(keyboard));
+      const reserve = window.innerWidth <= 640 && !keyboard ? 96 : 16;
+      const top = layout.current.getBoundingClientRect().top;
+      layout.current.style.setProperty("--chat-height", `${Math.max(180, height - top - reserve)}px`);
+    };
+    resize();
+    viewport?.addEventListener("resize", resize);
+    window.addEventListener("resize", resize);
+    return () => {
+      layout.current?.closest(".bank-shell")?.removeAttribute("data-chat-keyboard");
+      viewport?.removeEventListener("resize", resize);
+      window.removeEventListener("resize", resize);
+    };
+  }, []);
   async function send(value: string) {
     if (!value.trim() || status === "submitted" || status === "streaming") return;
+    setScrollRevision((previous) => previous + 1);
     if (intake.active) {
       setText("");
       intake.answer(value);
@@ -86,16 +113,19 @@ export function Assistant() {
     setMessages((prev) => [...prev, user]);
     setText("");
     setStatus("submitted");
-    ref.current?.focus();
+    ref.current?.focus({ preventScroll: true });
     abort.current = new AbortController();
     try {
       const response = await fetch("/api/public/banking-chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: value }),
+        body: JSON.stringify({ text: value, messages: messages.slice(-100), sessionId }),
         signal: abort.current.signal,
       });
-      if (!response.ok || !response.body) throw new Error("تعذر الاتصال بالمساعد");
+      if (!response.ok || !response.body) {
+        if (response.status === 409) await refresh();
+        throw new Error(response.status === 409 ? "انتهت جلسة المحادثة. يرجى بدء محادثة جديدة." : "تعذر الاتصال بالمساعد");
+      }
       setMessages((prev) => [
         ...prev,
         { id, role: "assistant", parts: [{ type: "text", text: "" }] },
@@ -125,6 +155,7 @@ export function Assistant() {
           if (event.type === "tool")
             setMessages((prev) => prev.map((m) => (m.id === id ? { ...m, tool: event.name } : m)));
           if (event.type === "error") throw new Error(event.text);
+          if (event.type === "done") setMessages((previous) => previous.map((message) => message.id === id ? event.message : message));
         }
       }
       await refresh();
@@ -133,7 +164,7 @@ export function Assistant() {
       if (e instanceof Error && e.name !== "AbortError") toast.error(e.message);
       setStatus("error");
     } finally {
-      ref.current?.focus();
+      ref.current?.focus({ preventScroll: true });
     }
   }
   function voice() {
@@ -180,23 +211,24 @@ export function Assistant() {
     : [];
   return (
     <>
-      <Heading title="المساعد الذكي" subtitle="نسمعك، نفهم احتياجك، ونخلي خطواتك المالية أوضح." />
-      <div className="chat-layout">
-        <Conversation>
+      <Heading title="المساعد الذكي" />
+      <div className="chat-layout" ref={layout}>
+        <Conversation className="min-h-0" initial="instant" resize="instant">
+          <ScrollAfterSend revision={scrollRevision} />
           <ConversationContent className="gap-6 px-1">
             {messages.length === 0 && intake.lines.length === 0 && (
               <div className="py-8 text-center">
                 <h3 className="text-2xl font-medium">
-                  أهلًا {state.name.split(" ")[0]}، كيف أقدر أساعدك؟
+                  مرحبًا {state.name.split(" ")[0]}، كيف يمكنني مساعدتك؟
                 </h3>
                 <p className="my-4 text-sm text-muted-foreground">خطوتك المالية تبدأ بكلمة.</p>
                 <div className="mx-auto mt-7 flex max-w-xl flex-wrap justify-center gap-2">
                   {[
-                    "كم باقي بحسابي؟",
+                    "ما رصيد حسابي الحالي؟",
                     "حوّلي 500 ريال إلى محمد",
                     "سددي فاتورة الكهرباء",
-                    "أبغى سيارة بـ120 ألف",
-                    "كم أقدر أدخر؟",
+                    "أرغب في تمويل شخصي",
+                    "ما المبلغ المتاح للادخار؟",
                   ].map((prompt) => (
                     <Button key={prompt} variant="outline" size="sm" onClick={() => send(prompt)}>
                       {prompt}
@@ -231,9 +263,10 @@ export function Assistant() {
                     <Button
                       size="sm"
                       disabled={amount <= 0 || busy}
-                      onClick={() =>
-                        act({ kind: "prepare", operation: "transfer", amount, destination: b.id, initiated_from: "chat" })
-                      }
+                      onClick={() => {
+                        setScrollRevision((previous) => previous + 1);
+                        void act({ kind: "prepare", operation: "transfer", amount, destination: b.id, initiated_from: "chat" });
+                      }}
                     >
                       اختيار ومراجعة
                     </Button>
@@ -263,7 +296,7 @@ export function Assistant() {
             ))}
             {intake.card}
           </ConversationContent>
-          <ConversationScrollButton />
+          <ConversationScrollButton aria-label="الانتقال إلى أحدث رسالة" title="الانتقال إلى أحدث رسالة" />
         </Conversation>
         <PromptInput className="chat-composer" onSubmit={({ text: value }) => send(value)}>
           <PromptInputTextarea
@@ -275,6 +308,7 @@ export function Assistant() {
           />
           <PromptInputFooter>
             <Button
+              type="button"
               variant="ghost"
               size="icon"
               aria-label={listening ? "إيقاف الاستماع" : "إدخال صوتي"}
@@ -284,9 +318,10 @@ export function Assistant() {
               <Mic />
             </Button>
             <span className="mr-1 text-[10px] text-muted-foreground">
-              {listening ? "أستمع لك…" : "جميع العمليات تجريبية"}
+              {listening ? "جارٍ الاستماع…" : ""}
             </span>
             <PromptInputSubmit
+              aria-label={status === "streaming" || status === "submitted" ? "إيقاف الرد" : "إرسال الرسالة"}
               className="mr-auto"
               status={status}
               disabled={!text.trim() && status !== "streaming"}

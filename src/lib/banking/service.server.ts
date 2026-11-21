@@ -7,6 +7,16 @@ import { products } from "./catalog";
 import { executeVirtual, switchAccount, appendOperationChat } from "./virtual";
 import { CONFIRMATION_TTL_MS, demoCookieOptions } from "./confirmation";
 import { assessProduct } from "./scenarios";
+import { withoutConversation } from "./chat-session";
+
+export function getChatSessionId(renew = false) {
+  const existing = getCookie("alinma_chat");
+  if (existing && !renew) return existing;
+  const id = crypto.randomUUID();
+  const { maxAge: _maxAge, ...options } = demoCookieOptions;
+  setCookie("alinma_chat", id, options);
+  return id;
+}
 async function hash(value: string) {
   return Array.from(
     new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value))),
@@ -16,6 +26,7 @@ async function hash(value: string) {
 }
 export async function getDemoSession(requireExisting = false) {
   setResponseHeader("Cache-Control", "private, no-store");
+  const chatSessionId = getChatSessionId();
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   let token = getCookie("alinma_demo");
   if (!token && requireExisting)
@@ -32,24 +43,33 @@ export async function getDemoSession(requireExisting = false) {
     .select("*")
     .eq("token_hash", tokenHash)
     .maybeSingle();
-  if (error) throw new Error("تعذر تحميل الحساب التجريبي");
-  if (data)
-    return {
+  if (error) throw new Error("تعذر تحميل الحساب. يرجى المحاولة مجددًا.");
+  if (data) {
+    const parsed = stateSchema.parse(data.state);
+    const session = {
       id: data.id,
       revision: data.revision,
       role: data.role,
-      state: stateSchema.parse(data.state),
+      chatSessionId,
+      state: withoutConversation(parsed),
     };
+    if (parsed.messages.length || Object.values(parsed.accounts).some((account) => account.messages.length)) {
+      await saveDemo(session, session.state);
+      session.revision += 1;
+    }
+    return session;
+  }
   const { data: created, error: insertError } = await supabaseAdmin
     .from("banking_demo_sessions")
     .insert({ token_hash: tokenHash, state: JSON.parse(JSON.stringify(initialState)) })
     .select()
     .single();
-  if (insertError || !created) throw new Error("تعذر إنشاء الحساب التجريبي");
+  if (insertError || !created) throw new Error("تعذر فتح جلسة الحساب. يرجى المحاولة مجددًا.");
   return {
     id: created.id,
     revision: created.revision,
     role: created.role,
+    chatSessionId,
     state: stateSchema.parse(created.state),
   };
 }
@@ -61,7 +81,7 @@ export async function saveDemo(
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data, error } = await supabaseAdmin
     .from("banking_demo_sessions")
-    .update({ state: JSON.parse(JSON.stringify(state)), role, revision: session.revision + 1 })
+    .update({ state: JSON.parse(JSON.stringify(withoutConversation(state))), role, revision: session.revision + 1 })
     .eq("id", session.id)
     .eq("revision", session.revision)
     .select("id");
@@ -82,6 +102,7 @@ export const actionSchema = z.object({
     "buffer",
     "selection",
     "renew",
+    "endChatSession",
   ]),
   id: z.string().max(100).optional(),
   destination: z.string().max(100).optional(),
@@ -98,13 +119,18 @@ export async function perform(input: z.infer<typeof actionSchema>) {
   const s = session.state;
   const date = new Date().toISOString();
   const notify = (text: string) => s.notifications.unshift({ id: crypto.randomUUID(), text, date });
+  if (input.kind === "endChatSession") {
+    const chatSessionId = getChatSessionId(true);
+    await saveDemo(session, s);
+    return { ...s, demoRole: session.role, chatSessionId };
+  }
   if (input.kind === "role") {
     const role = input.role ?? "customer";
     await saveDemo(session, s, role);
-    return { ...s, demoRole: role };
+    return { ...s, demoRole: role, chatSessionId: session.chatSessionId };
   }
   if (input.kind === "decision") {
-    if (session.role !== "employee") throw new Error("هذا الإجراء متاح للموظف التجريبي فقط");
+    if (session.role !== "employee") throw new Error("هذا الإجراء متاح من حساب الموظف فقط");
     const app = s.applications.find((a) => a.id === input.id);
     if (!app) throw new Error("الطلب غير موجود");
     const status = z
@@ -123,10 +149,12 @@ export async function perform(input: z.infer<typeof actionSchema>) {
     notify(`طلبك ${app.id}: ${status}`);
   } else {
     if (session.role !== "customer") throw new Error("انتقلي إلى حساب العميلة لإجراء العمليات");
+    let operationChatSessionId = session.chatSessionId;
     if (input.kind === "renew") {
       const pending = s.pending;
       if (!pending || pending.id !== input.id)
         throw new Error("راجعي العملية من جديد لإنشاء تأكيد صالح");
+      operationChatSessionId = pending.chatSessionId ?? "previous-session";
       input = {
         kind: pending.kind === "card" ? "card" : "prepare",
         operation: pending.kind === "card" ? undefined : pending.kind,
@@ -191,6 +219,7 @@ export async function perform(input: z.infer<typeof actionSchema>) {
         id: crypto.randomUUID(),
         kind,
         initiated_from: input.initiated_from ?? "app",
+        chatSessionId: operationChatSessionId,
         amount,
         destination,
         label,
@@ -198,12 +227,12 @@ export async function perform(input: z.infer<typeof actionSchema>) {
         createdAt: date,
         expiresAt: new Date(Date.parse(date) + CONFIRMATION_TTL_MS).toISOString(),
       };
-      appendOperationChat(s, s.pending, "confirmation");
+      appendOperationChat(s, s.pending, "confirmation", session.chatSessionId);
     }
     if (input.kind === "cancel" && s.pending?.id === input.id) s.pending = null;
     if (input.kind === "confirm") {
-      if (executeVirtual(s, input.id ?? "", date))
-        notify(`اكتملت العملية التجريبية. المرجع ${input.id?.slice(0, 8)}`);
+      if (executeVirtual(s, input.id ?? "", date, session.chatSessionId))
+        notify(`اكتملت العملية بنجاح. المرجع ${input.id?.slice(0, 8)}`);
     }
     if (input.kind === "selection") {
       const product = products.find((p) => p.id === input.destination);
@@ -216,6 +245,7 @@ export async function perform(input: z.infer<typeof actionSchema>) {
         id: crypto.randomUUID(),
         kind: "card",
         initiated_from: input.initiated_from ?? "app",
+        chatSessionId: operationChatSessionId,
         amount: 0,
         destination: "3835",
         label: s.cardFrozen ? "إعادة تفعيل البطاقة •••• 3835" : "إيقاف البطاقة مؤقتًا •••• 3835",
@@ -223,7 +253,7 @@ export async function perform(input: z.infer<typeof actionSchema>) {
         createdAt: date,
         expiresAt: new Date(Date.parse(date) + CONFIRMATION_TTL_MS).toISOString(),
       };
-      appendOperationChat(s, s.pending, "confirmation");
+      appendOperationChat(s, s.pending, "confirmation", session.chatSessionId);
     }
     if (input.kind === "profile" && input.profile) s.profile = input.profile;
     if (input.kind === "buffer") s.buffer = z.number().min(0).max(100000).parse(input.amount);
@@ -231,7 +261,7 @@ export async function perform(input: z.infer<typeof actionSchema>) {
       const product = products.find((p) => p.id === input.destination);
       if (!product) throw new Error("المنتج غير موجود");
       if (input.id && s.applications.some((a) => a.id === input.id))
-        return { ...s, demoRole: session.role };
+        return { ...s, demoRole: session.role, chatSessionId: session.chatSessionId };
       const a = assessProduct(s.profile, product);
       if (a.missing) throw new Error("يرجى استكمال صافي الدخل والتحقق من البيانات");
       const id = input.id ?? `FIN-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
@@ -258,7 +288,7 @@ export async function perform(input: z.infer<typeof actionSchema>) {
     }
   }
   await saveDemo(session, s);
-  return { ...s, demoRole: session.role };
+  return { ...s, demoRole: session.role, chatSessionId: session.chatSessionId };
 }
 export async function toolRead(name: string, args: Record<string, unknown>, s: BankState) {
   if (name === "getAccounts")

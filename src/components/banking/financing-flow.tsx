@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import type { FinancialProfile } from "@/lib/banking/engine";
 import type { FinancingDraft } from "@/lib/banking/financing-flow";
+import { Check } from "lucide-react";
 
 type Flow = {
   draft: FinancingDraft;
@@ -65,20 +66,17 @@ export function FinancingProgress({ step }: { step: 1 | 2 | 3 }) {
   return (
     <ol
       aria-label="مراحل طلب التمويل"
-      className="mb-7 flex flex-wrap gap-x-3 gap-y-2 border-b border-border pb-5 text-xs leading-7"
+      className="financing-progress"
     >
       {["بيانات التمويل", "النتائج والمقارنة", "إرسال الطلب"].map((label, index) => (
         <li
           key={label}
           aria-current={step === index + 1 ? "step" : undefined}
-          className={step === index + 1 ? "font-semibold text-primary" : "text-muted-foreground"}
+          className={step >= index + 1 ? "text-primary" : "text-muted-foreground"}
         >
-          {index > 0 && (
-            <span aria-hidden="true" className="me-3">
-              ←
-            </span>
-          )}
-          {index + 1}. {label}
+          <span className="financing-progress-number" aria-hidden="true">{step > index + 1 ? <Check className="h-4 w-4" /> : index + 1}</span>
+          <span className="hidden sm:inline">{label}</span>
+          <span className="sm:hidden">{["البيانات", "المقارنة", "الإرسال"][index]}</span>
         </li>
       ))}
     </ol>

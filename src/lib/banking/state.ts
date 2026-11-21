@@ -8,9 +8,9 @@ export const beneficiarySchema = z.object({
   nickname: z.string(),
 });
 export const beneficiaries = [
-  { id: "demo-A", name: "لينا الفيفي", bank: "حساب تجريبي", last: "4000", nickname: "لينا" },
-  { id: "demo-B", name: "نورة العتيبي", bank: "حساب تجريبي", last: "4001", nickname: "نورة" },
-  { id: "demo-C", name: "سارة القحطاني", bank: "حساب تجريبي", last: "4002", nickname: "سارة" },
+  { id: "demo-A", name: "لينا الفيفي", bank: "حساب داخلي", last: "4000", nickname: "لينا" },
+  { id: "demo-B", name: "نورة العتيبي", bank: "حساب داخلي", last: "4001", nickname: "نورة" },
+  { id: "demo-C", name: "سارة القحطاني", bank: "حساب داخلي", last: "4002", nickname: "سارة" },
   { id: "b1", name: "محمد أحمد", bank: "مصرف الإنماء", last: "4821", nickname: "محمد العائلة" },
   { id: "b2", name: "محمد أحمد", bank: "مصرف الراجحي", last: "7359", nickname: "محمد العمل" },
   { id: "b3", name: "محمد خالد", bank: "البنك الأهلي السعودي", last: "2914", nickname: "" },
@@ -79,6 +79,7 @@ const baseStateSchema = z.object({
       initiated_from: z.enum(["chat", "app"]).optional(),
       source: z.enum(["current", "savings"]).optional(),
       amount: z.number(),
+      chatSessionId: z.string().optional(),
       destination: z.string(),
       label: z.string(),
       createdAt: z.string().optional(),
@@ -122,7 +123,7 @@ export const initialState: BankState = {
   notifications: [
     {
       id: "welcome",
-      text: "أهلًا لينا، حسابك التجريبي جاهز. جميع العمليات محاكاة ولا تحرّك أموالًا حقيقية.",
+      text: "مرحبًا لينا، يمكنك الآن متابعة خدمات حسابك.",
       date: "2026-11-19",
     },
   ],

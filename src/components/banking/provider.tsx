@@ -6,6 +6,7 @@ import { getBankState, bankingAction } from "@/lib/banking/banking.functions";
 import type { z } from "zod";
 import type { actionSchema } from "@/lib/banking/service.server";
 import { FinancingFlowProvider } from "./financing-flow";
+import { ChatSessionProvider } from "./chat-session";
 export const bankOptions = {
   queryKey: ["bank-state"],
   queryFn: () => getBankState(),
@@ -57,6 +58,7 @@ export function BankProvider({ children }: { children: ReactNode }) {
         },
       }}
     >
+      <ChatSessionProvider key={`${state.chatSessionId}-${state.customer}`} sessionId={state.chatSessionId} customer={state.customer} delivery={state.messages}>
       <FinancingFlowProvider
         key={state.customer}
         customer={state.customer}
@@ -65,6 +67,7 @@ export function BankProvider({ children }: { children: ReactNode }) {
       >
         {children}
       </FinancingFlowProvider>
+      </ChatSessionProvider>
     </BankContext.Provider>
   );
 }

@@ -144,10 +144,10 @@ export function Dashboard() {
             <section className="finance-banner">
               <img src={villa.url} alt="منزل سعودي حديث لعرض التمويل العقاري" />
               <div className="banner-content">
-                <p className="banner-kicker">طموحك اليوم، واقعك بكرة</p>
+                <p className="banner-kicker">طموحك اليوم، واقعك غدًا</p>
                 <h3>تمويل يناسب احتياجك</h3>
                 <p>
-                  مساعد الإنماء الذكي يساعدك تختارين
+                  يساعدك الإنماء الذكي على اختيار
                   <br />
                   الخيار الأنسب لك ولأهدافك.
                 </p>

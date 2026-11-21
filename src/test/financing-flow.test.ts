@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   editFinancingDraft,
+  calculateFinancingDraft,
   financingErrors,
   type FinancingDraft,
 } from "@/lib/banking/financing-flow";
@@ -21,6 +22,15 @@ const draft: FinancingDraft = {
   chosenMonths: 60,
 };
 describe("separate financing intake and results", () => {
+  it("calculates a validated workflow without a customer-only server selection", () => {
+    const calculated = calculateFinancingDraft(draft, product);
+    expect(calculated.calculated).toBe(true);
+    expect(calculated.assessment?.income).toBe(16500);
+    expect(calculated.assessment?.monthly).toBe(referencePresets.personal.requestedInstallment);
+    expect(calculated.chosenMonths).toBeNull();
+    expect(calculated.profile).toEqual(draft.profile);
+    expect(compareProducts(calculated.profile, product)).toHaveLength(3);
+  });
   it("requires all assessment values before opening results", () => {
     expect(financingErrors(draft, product)).toEqual({});
     expect(

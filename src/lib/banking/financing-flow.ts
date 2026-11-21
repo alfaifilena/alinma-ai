@@ -1,5 +1,6 @@
 import { expenseFields, profileSchema, type FinancialProfile } from "./engine";
 import { durationLimits } from "./scenarios";
+import { assessProduct } from "./scenarios";
 import type { Product } from "./catalog";
 
 export type FinancingDraft = {
@@ -13,6 +14,7 @@ export type FinancingDraft = {
   chosenMonths: number | null;
   wizardStep?: number;
   prefilled?: string[];
+  assessment?: ReturnType<typeof assessProduct>;
 };
 
 export function financingErrors(draft: FinancingDraft, product: Product) {
@@ -47,7 +49,17 @@ export function editFinancingDraft(
   draft: FinancingDraft,
   change: Partial<FinancingDraft>,
 ): FinancingDraft {
-  return { ...draft, ...change, calculated: false, chosenMonths: null };
+  const { assessment: _assessment, ...rest } = draft;
+  return { ...rest, ...change, calculated: false, chosenMonths: null };
+}
+
+/** Read-only calculation is independent of customer-only ledger mutations. */
+export function calculateFinancingDraft(draft: FinancingDraft, product: Product): FinancingDraft {
+  const errors = financingErrors(draft, product);
+  if (Object.keys(errors).length) throw new Error("يرجى استكمال الحقول المحددة قبل حساب الخيارات.");
+  const assessment = assessProduct(draft.profile, product);
+  if (!assessment.available) throw new Error("تعذر حساب التقييم. يرجى التحقق من البيانات المدخلة.");
+  return { ...draft, assessment, calculated: true, chosenMonths: null };
 }
 
 export const wizardSteps = [

@@ -897,8 +897,21 @@
 .banner-content .banner-kicker { font-size: 14px; }
 [role="dialog"] { max-height: 90dvh; overflow-y: auto; }
 .bank-table :is(th, td) { font-size: 15px; }
-.chat-layout { height: auto; min-height: 600px; }
-.chat-composer { position: sticky; bottom: 90px; }
+.chat-layout { height: var(--chat-height, calc(100dvh - 300px)); min-height: 0; overflow: hidden; }
+.chat-layout > [role="log"] { min-height: 0; }
+.chat-composer { position: relative; bottom: auto; flex-shrink: 0; margin-top: 12px; }
+.app-disclosure { color: var(--muted-foreground); font-size: var(--type-secondary); margin-bottom: 12px; }
+.financing-progress { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; margin-bottom: 28px; padding-bottom: 20px; border-bottom: 1px solid var(--border); }
+.financing-progress li { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; white-space: nowrap; }
+.financing-progress li + li::before { content: ""; height: 1px; flex: 1; min-width: 8px; margin-inline-end: 4px; background: var(--border); }
+.financing-progress-number { display: grid; place-items: center; width: 24px; height: 24px; flex-shrink: 0; border: 1px solid currentColor; border-radius: 50%; }
+.financing-progress [aria-current="step"] { font-weight: 600; }
+.bank-shell[data-chat-keyboard="true"] :is(.bank-header, .app-disclosure, .page-heading, .bottom-nav),
+.bank-shell[data-chat-keyboard="true"] .page-body > .mb-3 { display: none; }
+@media (max-width: 640px) and (max-height: 520px) {
+  .bank-shell:has(.chat-layout) :is(.bank-header, .app-disclosure, .page-heading, .bottom-nav),
+  .bank-shell:has(.chat-layout) .page-body > .mb-3 { display: none; }
+}
 .bottom-nav a { font-size: 14px; font-weight: 500; }
 @media (max-width: 640px) {
   .bank-header { padding-inline: 16px; min-height: 88px; }
@@ -913,7 +926,7 @@
   .assistant-float { bottom: 108px; }
   .bank-shell span.balance { font-size: 32px; }
   .bank-card { max-width: 100%; }
-  .chat-layout { min-height: 520px; }
+  .chat-layout { min-height: 0; }
   .page-body { padding-bottom: 115px; }
   #financing-options .panel { min-width: 0; }
   .banner-content { padding: 22px; }

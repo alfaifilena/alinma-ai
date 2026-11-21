@@ -18,7 +18,7 @@ export function Employee() {
     : null;
   return (
     <>
-      <Heading title="لوحة الموظف" subtitle="مراجعة بشرية، وقرارات تجريبية واضحة وقابلة للتتبع." />
+      <Heading title="لوحة الموظف" subtitle="مراجعة الطلبات وقرارات واضحة وقابلة للتتبع." />
       {state.demoRole !== "employee" ? (
         <div className="py-16 text-center">
           <ShieldCheck className="mx-auto mb-5 h-12 w-12 text-primary" />
@@ -152,7 +152,7 @@ export function Employee() {
                   </p>
                   <p className="text-xs">
                     الدخل الإضافي:{" "}
-                    {app.profile.extraVerified ? "موثق تجريبيًا" : "غير موثق، محتسب كما في المرجع"}
+                    {app.profile.extraVerified ? "موثق" : "غير موثق، محتسب كما في المرجع"}
                   </p>
                 </div>
                 <div>

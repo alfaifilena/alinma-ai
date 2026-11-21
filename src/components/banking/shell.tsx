@@ -1,4 +1,4 @@
-import { Link, useLocation } from "@tanstack/react-router";
+import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import {
   Home,
   ArrowLeftRight,
@@ -16,6 +16,7 @@ import {
   PanelTop,
   Leaf,
   ArrowUpLeft,
+  LogOut,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -52,6 +53,7 @@ export function Brand() {
 export function BankingShell({ children }: { children: ReactNode }) {
   const { state, act, busy } = useBank();
   const path = useLocation({ select: (l) => l.pathname });
+  const navigate = useNavigate();
   const [search, setSearch] = useState(false);
   const [term, setTerm] = useState("");
   return (
@@ -100,7 +102,7 @@ export function BankingShell({ children }: { children: ReactNode }) {
           </div>
           <div className="demo-note">
             <ShieldCheck className="mx-auto mb-2 h-5 w-5" />
-            بيئة محاكاة آمنة · لا توجد أموال حقيقية
+            لا تُنفذ معاملات مصرفية حقيقية أو موافقات رسمية
             <br />
             ليس منتجًا رسميًا لمصرف الإنماء
           </div>
@@ -117,12 +119,16 @@ export function BankingShell({ children }: { children: ReactNode }) {
                 أهلًا، {state.name.split(" ")[0]} <span className="text-coral">✦</span>
               </p>
               <p className="mt-1 text-[10px] text-muted-foreground">
-                {state.demoRole === "employee" ? "حساب الموظف التجريبي" : "يوم جديد، فرص جديدة"}
+                {state.demoRole === "employee" ? "حساب الموظف" : "حساب العميلة"}
               </p>
             </div>
           </div>
           <div className="flex items-center gap-2">
             <ThemeToggle />
+            <Button variant="ghost" size="icon" aria-label="تسجيل الخروج" title="تسجيل الخروج" disabled={busy} onClick={async () => {
+              if (path === "/assistant") await navigate({ to: "/assistant", search: {}, replace: true });
+              await act({ kind: "endChatSession" });
+            }}><LogOut className="h-5 w-5" /></Button>
             <Button
               variant="outline"
               size="sm"
@@ -133,7 +139,7 @@ export function BankingShell({ children }: { children: ReactNode }) {
               }
             >
               <UserRound />
-              {state.demoRole === "customer" ? "دخول كعميلة" : "دخول كموظف"}
+              {state.demoRole === "customer" ? "الانتقال إلى الموظف" : "الانتقال إلى العميلة"}
               <ChevronDown />
             </Button>
             <Button
@@ -154,6 +160,7 @@ export function BankingShell({ children }: { children: ReactNode }) {
           </div>
         </header>
         <main className="page-body">
+          <p className="app-disclosure">نموذج غير رسمي: لا معاملات مصرفية حقيقية ولا موافقات تمويلية رسمية، ولا يمثل مصرف الإنماء.</p>
           {path !== "/" && <div className="mb-3 flex justify-start"><BackArrow /></div>}
           {children}
         </main>
@@ -185,7 +192,7 @@ export function BankingShell({ children }: { children: ReactNode }) {
             ))}
         </DialogContent>
       </Dialog>
-      {(
+      {path !== "/assistant" && (
         <Button
           asChild
           variant="ghost"
@@ -284,7 +291,7 @@ function Confirmation() {
                       ? "الادخار"
                       : "تغطية المستحقات"}
           </DialogTitle>
-          <DialogDescription>عملية تجريبية فقط. راجعي التفاصيل قبل التأكيد.</DialogDescription>
+          <DialogDescription>يرجى مراجعة التفاصيل قبل التأكيد.</DialogDescription>
           {expired && (
             <p role="alert" className="text-sm text-destructive">
               انتهت صلاحية التأكيد. جدّدي التأكيد لمراجعة العملية نفسها دون بدء المحادثة من جديد.
@@ -308,7 +315,7 @@ function Confirmation() {
               <span>{money(fromSavings ? state.savings : state.balance)} ر.س</span>
             </div>
             <div className="flex justify-between text-sm">
-              <span className="text-muted-foreground">الرسوم التجريبية</span>
+              <span className="text-muted-foreground">الرسوم</span>
               <span>0.00 ر.س</span>
             </div>
           </div>
@@ -345,7 +352,7 @@ function Confirmation() {
       </Dialog>
       <Dialog open={!!receipt} onOpenChange={() => setReceipt("")}>
         <DialogContent dir="rtl">
-          <DialogTitle>تمت العملية التجريبية بنجاح</DialogTitle>
+          <DialogTitle>تمت العملية بنجاح</DialogTitle>
           <DialogDescription>تم تحديث الرصيد وسجل العمليات.</DialogDescription>
           <div className="py-5 text-center">
             <ShieldCheck className="mx-auto mb-4 h-12 w-12 text-success" />

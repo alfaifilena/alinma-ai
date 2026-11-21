@@ -17,7 +17,7 @@ import { FinancingProgress, useFinancingFlow } from "./financing-flow";
 export function FinancingHome() {
   return (
     <>
-      <Heading title="تمويل يناسب طموحك" subtitle="اختاري احتياجك، وخلّي الخطوة الجاية أوضح." />
+      <Heading title="تمويل يناسب طموحك" subtitle="اختاري التمويل المناسب لاحتياجاتك." />
       <div className="grid gap-5 md:grid-cols-3">
         {categories.map((c) => (
           <section className="category-item" key={c.id}>
@@ -60,7 +60,7 @@ export function ProductList({ categoryId }: { categoryId: string }) {
     <>
       <Heading
         title={c?.name ?? "خيارات التمويل"}
-        subtitle="اختاري المنتج للتفاصيل والحسبة التجريبية."
+        subtitle="اختاري المنتج لعرض التفاصيل وتقييم القدرة التمويلية."
       />
       <Button variant="link" asChild className="mb-4">
         <Link to="/financing">جميع الفئات</Link>
@@ -111,7 +111,7 @@ export function ProductDetail({ productId }: { productId: string }) {
       <section className="panel mb-6">
         <h3 className="mb-2 font-semibold">ابدئي بتقييم مبدئي سريع</h3>
         <p className="mb-4 text-muted-foreground">
-          المساعد يسألك ثلاثة أسئلة فقط، ثم تكملين الطلب التفصيلي إذا رغبتِ.
+          يبدأ المساعد بثلاثة أسئلة ومدة السداد عند الحاجة، ثم يمكنك متابعة الطلب التفصيلي.
         </p>
         <div className="flex flex-wrap gap-3">
           <Button asChild>

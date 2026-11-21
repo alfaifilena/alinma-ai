@@ -1,7 +1,9 @@
-import { useState } from "react";
+import type { SetStateAction } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { useFinancingFlow } from "./financing-flow";
+import { useChatSession } from "./chat-session";
+import type { IntakeState } from "@/lib/banking/chat-session";
 import { products } from "@/lib/banking/catalog";
 import { money } from "@/lib/banking/engine";
 import { durationLimits } from "@/lib/banking/scenarios";
@@ -26,20 +28,27 @@ const id = () => crypto.randomUUID();
 export function useFinancingIntake(initialProduct?: string) {
   const { draft, setDraft } = useFinancingFlow();
   const navigate = useNavigate();
-  const [stage, setStage] = useState<Stage>("idle");
-  const [answers, setAnswers] = useState<PreAnswers>(empty);
-  const [lines, setLines] = useState<Line[]>([]);
-  const [productId, setProductId] = useState(initialProduct ?? "");
-  const product =
-    products.find((p) => p.id === (productId || draft.productId)) ?? products[0]!;
+  const { intake, setIntake } = useChatSession();
+  const { stage, answers, lines, productId } = intake;
+  function update<K extends keyof IntakeState>(key: K, next: SetStateAction<IntakeState[K]>) {
+    setIntake((previous) => ({ ...previous, [key]: typeof next === "function" ? (next as (value: IntakeState[K]) => IntakeState[K])(previous[key]) : next }));
+  }
+  const setStage = (next: Stage) => update("stage", next);
+  const setAnswers = (next: SetStateAction<PreAnswers>) => update("answers", next);
+  const setLines = (next: SetStateAction<Line[]>) => update("lines", next);
+  const setProductId = (next: string) => update("productId", next);
+  const foundProduct =
+    products.find((p) => p.id === (productId || initialProduct || draft.productId));
+  if (!foundProduct) throw new Error("Financing product required");
+  const product = foundProduct;
   const say = (text: string) => setLines((l) => [...l, { id: id(), role: "assistant", text }]);
-  const ask: Record<string, string> = {
-    salary: "كم راتبك الشهري الإجمالي؟ (مثال: 15000)",
-    bank: "كم مجموع أقساطك الشهرية الحالية مع البنوك الأخرى؟ اكتبي 0 إذا ما عندك.",
-    amount: `كم مبلغ التمويل اللي تحتاجينه؟ (مثال: 120000)`,
+  const ask = {
+    salary: "ما قيمة راتبك الشهري الإجمالي؟ (مثال: 15000)",
+    bank: "ما مجموع أقساطك الشهرية الحالية لدى البنوك؟ أدخلي 0 إذا لم توجد أقساط.",
+    amount: "ما مبلغ التمويل الذي ترغبين في الحصول عليه؟ (مثال: 120000)",
     months: (() => {
       const l = durationLimits(product);
-      return `آخر سؤال: كم مدة السداد اللي تفضلينها بالأشهر؟${l ? ` (بين ${l.min} و${l.max})` : ""}`;
+      return `ما مدة السداد التي تفضلينها بالأشهر؟${l ? ` (بين ${l.min} و${l.max})` : ""}`;
     })(),
   };
   function start(userText?: string, product?: string) {
@@ -52,7 +61,7 @@ export function useFinancingIntake(initialProduct?: string) {
       {
         id: id(),
         role: "assistant",
-        text: `حيّاك! بسألك ٣ أسئلة سريعة عشان أعطيك تقييمًا مبدئيًا${chosen ? ` لـ«${chosen.name}»` : ""}.\n\n${ask["salary"]}`,
+        text: `مرحبًا، سنبدأ بثلاثة أسئلة لتقديم تقييم أولي${chosen ? ` لـ«${chosen.name}»` : ""}، ثم مدة السداد عند الحاجة.\n\n${ask.salary}`,
       },
     ]);
     setStage("salary");
@@ -61,24 +70,24 @@ export function useFinancingIntake(initialProduct?: string) {
     setLines((l) => [...l, { id: id(), role: "user", text }]);
     const value = parseAmount(text);
     if (value === null) {
-      say("ما قدرت أقرأ الرقم. اكتبيه بالأرقام لو سمحتي، مثل 12000.");
+      say("تعذر قراءة القيمة. يرجى إدخال رقم صحيح، مثل 12000.");
       return;
     }
     if (stage === "salary") {
       setAnswers((a) => ({ ...a, salary: value }));
       setStage("bank");
-      say(ask["bank"]!);
+      say(ask.bank);
     } else if (stage === "bank") {
       setAnswers((a) => ({ ...a, bankInstallments: value }));
       setStage("amount");
-      say(ask["amount"]!);
+      say(ask.amount);
     } else if (stage === "amount") {
-      if (value <= 0) return say("المبلغ لازم يكون أكبر من صفر.");
+      if (value <= 0) return say("يجب أن يكون المبلغ أكبر من صفر.");
       const next = { ...answers, amount: value };
       setAnswers(next);
       if (needsDuration(product)) {
         setStage("months");
-        say(ask["months"]!);
+        say(ask.months);
       } else finish(next);
     } else if (stage === "months") {
       const l = durationLimits(product);
@@ -90,7 +99,7 @@ export function useFinancingIntake(initialProduct?: string) {
   function finish(final: PreAnswers) {
     setAnswers(final);
     setStage("result");
-    say("هذا تقييمك المبدئي 👇");
+    say("فيما يلي تقييمك الأولي.");
   }
   const result =
     stage === "result"
@@ -134,7 +143,7 @@ export function useFinancingIntake(initialProduct?: string) {
               void navigate({ to: "/assessment" });
             }}
           >
-            أبغى أكمل طلب التمويل
+            متابعة طلب التمويل
           </Button>
           <Button variant="outline" onClick={() => start(undefined, product.id)}>
             تعديل المعلومات
@@ -143,10 +152,10 @@ export function useFinancingIntake(initialProduct?: string) {
             variant="ghost"
             onClick={() => {
               setStage("closed");
-              say("ولا يهمك، متى ما حبيتي نكمل أنا موجود.");
+              say("يمكنك متابعة طلب التمويل في الوقت المناسب لك.");
             }}
           >
-            مو الحين
+            ليس الآن
           </Button>
         </div>
       </div>

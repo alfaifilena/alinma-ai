@@ -44,7 +44,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
     },
   },
 }));
-import { perform, toolRead } from "@/lib/banking/service.server";
+import { getDemoSession, perform, toolRead } from "@/lib/banking/service.server";
 beforeEach(() => {
   vi.stubGlobal("crypto", webcrypto);
   store.token = "private-test-session";
@@ -57,6 +57,18 @@ beforeEach(() => {
   store.cookie.mockClear();
 });
 describe("persisted confirmation lifecycle", () => {
+  it("removes legacy permanently stored conversation on read without changing account records", async () => {
+    const state = store.row.state as typeof initialState;
+    state.messages = [{ id: "legacy", role: "assistant", parts: [{ type: "text", text: "Old login conversation" }] }];
+    const before = structuredClone(state);
+    const session = await getDemoSession();
+    expect(session.state.messages).toEqual([]);
+    expect((store.row.state as typeof initialState).messages).toEqual([]);
+    expect(session.revision).toBe(1);
+    expect(session.state.balance).toBe(before.balance);
+    expect(session.state.transactions).toEqual(before.transactions);
+    expect(session.state.applications).toEqual(before.applications);
+  });
   it.each(["transfer", "bill", "save", "protect", "internal", "card"] as const)(
     "direct %s preserves the conversation while persisting the banking action",
     async (operation) => {
@@ -68,10 +80,10 @@ describe("persisted confirmation lifecycle", () => {
         ...(operation === "internal" ? { source: "current" as const } : {}),
       });
       expect(intent.pending?.initiated_from).toBe("app");
-      expect(intent.messages).toEqual(existing);
+      expect(intent.messages).toEqual([]);
       const result = await perform({ kind: "confirm", id: intent.pending?.id, initiated_from: "chat" });
-      expect(result.messages).toEqual(existing);
-      expect((store.row.state as typeof initialState).messages).toEqual(existing);
+      expect(result.messages).toEqual([]);
+      expect((store.row.state as typeof initialState).messages).toEqual([]);
       expect(result.executed).toContain(intent.pending?.id);
       if (operation === "card") expect(result.cardFrozen).toBe(true);
       else expect(result.transactions[0]).toMatchObject({ id: intent.pending?.id, initiated_from: "app", type: operation });
@@ -95,10 +107,43 @@ describe("persisted confirmation lifecycle", () => {
     expect(result.balance).toBe(24080.75);
     expect(result.transactions[0]?.initiated_from).toBe("chat");
     expect(result.messages.filter((m) => m.id === renewed.pending?.id)).toHaveLength(1);
-    expect(result.messages).toHaveLength(3);
+    expect(result.messages).toHaveLength(1);
     const duplicate = await perform({ kind: "confirm", id: renewed.pending?.id });
-    expect(duplicate.messages).toEqual(result.messages);
-    expect((store.row.state as typeof initialState).messages).toEqual(result.messages);
+    expect(duplicate.messages).toEqual([]);
+    expect((store.row.state as typeof initialState).messages).toEqual([]);
+  });
+  it("ending the chat session rotates only its cookie and preserves balances, applications and audit", async () => {
+    const state = store.row.state as typeof initialState;
+    state.messages = [{ id: "old", role: "user", parts: [{ type: "text", text: "previous login" }] }];
+    const before = structuredClone(state);
+    const result = await perform({ kind: "endChatSession" });
+    expect(result.messages).toEqual([]);
+    expect(result.chatSessionId).not.toBe("private-test-session");
+    expect(result.balance).toBe(before.balance);
+    expect(result.savings).toBe(before.savings);
+    expect(result.transactions).toEqual(before.transactions);
+    expect(result.applications).toEqual(before.applications);
+    const chatCall = store.cookie.mock.calls.find((args) => args[0] === "alinma_chat");
+    expect(chatCall?.[2]).not.toHaveProperty("maxAge");
+    expect((store.row.state as typeof initialState).messages).toEqual([]);
+  });
+  it("employee mode still cannot persist customer scenarios or submit applications", async () => {
+    store.row.role = "employee";
+    await expect(perform({ kind: "selection", destination: "personal-1", profile: referencePresets.personal })).rejects.toThrow("حساب العميلة");
+    await expect(perform({ kind: "submit", destination: "personal-1" })).rejects.toThrow("حساب العميلة");
+    expect(store.row.revision).toBe(0);
+  });
+  it("confirming a previous session's pending chat action cannot restore its chat in a new session", async () => {
+    const intent = await perform({ kind: "prepare", operation: "transfer", amount: 500, destination: "b1", initiated_from: "chat" });
+    const state = store.row.state as typeof initialState;
+    if (!state.pending) throw new Error("Missing pending operation");
+    state.pending.chatSessionId = "ended-session";
+    const renewed = await perform({ kind: "renew", id: intent.pending?.id });
+    expect(renewed.messages).toEqual([]);
+    const confirmed = await perform({ kind: "confirm", id: renewed.pending?.id });
+    expect(confirmed.messages).toEqual([]);
+    expect(confirmed.balance).toBe(24080.75);
+    expect(confirmed.transactions[0]?.initiated_from).toBe("chat");
   });
   it("direct financing submission preserves chat and stores application origin", async () => {
     (store.row.state as typeof initialState).profile = structuredClone(referencePresets.personal);
