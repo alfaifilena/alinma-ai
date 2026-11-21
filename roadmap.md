@@ -1,5 +1,8 @@
 # Alinma Smart AI
 
+- [x] Reset memory-only assistant messages, intake and confirmation views on exit without changing banking records
+- [x] Prevent stale assistant responses and verify reopen, navigation, account isolation and saved banking data
+
 - [x] Consolidate prototype disclosure into one accessible application notice and remove repeated customer disclaimers
 - [x] Add six compact assistant actions with collapse/reopen and existing workflows only
 - [x] Verify all actions, confirmation safeguards, context preservation, four mobile widths and desktop in both themes

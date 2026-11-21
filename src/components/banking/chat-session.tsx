@@ -1,31 +1,34 @@
-import { createContext, useContext, useEffect, useState, type Dispatch, type SetStateAction, type ReactNode } from "react";
-import { conversationSchema, newIntake, type IntakeState } from "@/lib/banking/chat-session";
+import { createContext, useContext, useEffect, useRef, useCallback, useState, type Dispatch, type SetStateAction, type ReactNode } from "react";
+import { newIntake, type IntakeState } from "@/lib/banking/chat-session";
 import type { BankMessage } from "@/lib/banking/state";
 
-type ChatSession = { sessionId: string; messages: BankMessage[]; setMessages: Dispatch<SetStateAction<BankMessage[]>>; intake: IntakeState; setIntake: Dispatch<SetStateAction<IntakeState>> };
+type ChatSession = { sessionId: string; messages: BankMessage[]; setMessages: Dispatch<SetStateAction<BankMessage[]>>; intake: IntakeState; setIntake: Dispatch<SetStateAction<IntakeState>>; active: boolean; initialPendingId: string; isCurrent: () => boolean };
 const Context = createContext<ChatSession | null>(null);
-export function ChatSessionProvider({ sessionId, customer, delivery, children }: { sessionId: string; customer: string; delivery: BankMessage[]; children: ReactNode }) {
-  const [messages, setMessages] = useState<BankMessage[]>([]);
-  const [intake, setIntake] = useState<IntakeState>(newIntake);
-  const [ready, setReady] = useState(false);
-  const key = `alinma-chat-${sessionId}-${customer}`;
+export function ChatSessionProvider({ sessionId, delivery, children, active = true, pendingId = "" }: { sessionId: string; customer: string; delivery: BankMessage[]; children: ReactNode; active?: boolean; pendingId?: string }) {
+  const [messages, updateMessages] = useState<BankMessage[]>([]);
+  const [intake, updateIntake] = useState<IntakeState>(newIntake);
+  const alive = useRef(true);
+  const initialPendingId = useRef(pendingId).current;
+  const seen = useRef(new Set(delivery.map((message) => message.id)));
+  const isCurrent = useCallback(() => alive.current && active, [active]);
+  const setMessages = useCallback<Dispatch<SetStateAction<BankMessage[]>>>((next) => { if (isCurrent()) updateMessages(next); }, [isCurrent]);
+  const setIntake = useCallback<Dispatch<SetStateAction<IntakeState>>>((next) => { if (isCurrent()) updateIntake(next); }, [isCurrent]);
   useEffect(() => {
+    alive.current = true;
     try {
-      // A changed/ended server session cannot restore any old conversation.
-      for (const old of Object.keys(sessionStorage)) if (old.startsWith("alinma-chat-") && !old.startsWith(`alinma-chat-${sessionId}-`)) sessionStorage.removeItem(old);
-      const saved = conversationSchema.safeParse(JSON.parse(sessionStorage.getItem(key) ?? "null"));
-      if (saved.success) { setMessages(saved.data.messages); setIntake(saved.data.intake); }
-    } catch { /* Memory-only fallback when storage is unavailable. */ }
-    setReady(true);
-  }, [key, sessionId]);
+      // Remove legacy persisted chat only; never read it or touch banking drafts.
+      for (const storage of [sessionStorage, localStorage]) {
+        for (const key of Object.keys(storage)) if (key.startsWith("alinma-chat-")) storage.removeItem(key);
+      }
+    } catch { /* Conversation remains memory-only if storage is unavailable. */ }
+    return () => { alive.current = false; };
+  }, []);
   useEffect(() => {
-    if (!ready) return;
-    try { sessionStorage.setItem(key, JSON.stringify({ messages, intake })); } catch { /* Memory-only session. */ }
-  }, [key, ready, messages, intake]);
-  useEffect(() => {
-    if (delivery.length) setMessages((previous) => [...previous, ...delivery.filter((message) => !previous.some((old) => old.id === message.id))]);
-  }, [delivery]);
-  return <Context.Provider value={{ sessionId, messages, setMessages, intake, setIntake }}>{children}</Context.Provider>;
+    const fresh = delivery.filter((message) => !seen.current.has(message.id));
+    for (const message of delivery) seen.current.add(message.id);
+    if (fresh.length) setMessages((previous) => [...previous, ...fresh]);
+  }, [delivery, setMessages]);
+  return <Context.Provider value={{ sessionId, messages, setMessages, intake, setIntake, active, initialPendingId, isCurrent }}>{children}</Context.Provider>;
 }
 export function useChatSession() {
   const value = useContext(Context);

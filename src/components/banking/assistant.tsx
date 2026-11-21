@@ -47,7 +47,7 @@ function ScrollAfterSend({ revision }: { revision: number }) {
 }
 export function Assistant() {
   const { state, refresh, act, busy } = useBank();
-  const { messages, setMessages, sessionId, setIntake } = useChatSession();
+  const { messages, setMessages, sessionId, setIntake, isCurrent } = useChatSession();
   const [quickActionsOpen, setQuickActionsOpen] = useState<boolean | null>(null);
   const [scrollRevision, setScrollRevision] = useState(0);
   const layout = useRef<HTMLDivElement>(null);
@@ -70,7 +70,12 @@ export function Assistant() {
     ref.current?.focus({ preventScroll: true });
     return () => {
       abort.current?.abort();
-      recognition.current?.stop();
+      if (recognition.current) {
+        recognition.current.onresult = null;
+        recognition.current.onerror = null;
+        recognition.current.onend = null;
+        recognition.current.stop();
+      }
     };
   }, []);
   useEffect(() => {
@@ -118,13 +123,16 @@ export function Assistant() {
     setStatus("submitted");
     ref.current?.focus({ preventScroll: true });
     abort.current = new AbortController();
+    const controller = abort.current;
+    const currentRequest = () => isCurrent() && !controller.signal.aborted;
     try {
       const response = await fetch("/api/public/banking-chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text: value, messages: messages.slice(-100), sessionId }),
-        signal: abort.current.signal,
+        signal: controller.signal,
       });
+      if (!currentRequest()) return;
       if (!response.ok || !response.body) {
         if (response.status === 409) await refresh();
         throw new Error(response.status === 409 ? "انتهت جلسة المحادثة. يرجى بدء محادثة جديدة." : "تعذر الاتصال بالمساعد");
@@ -138,6 +146,7 @@ export function Assistant() {
       const decoder = new TextDecoder();
       for (;;) {
         const { done, value } = await reader.read();
+        if (!currentRequest()) { await reader.cancel(); return; }
         if (done) break;
         buffer += decoder.decode(value, { stream: true });
         const lines = buffer.split("\n");
@@ -161,13 +170,16 @@ export function Assistant() {
           if (event.type === "done") setMessages((previous) => previous.map((message) => message.id === id ? event.message : message));
         }
       }
+      if (!currentRequest()) return;
       await refresh();
+      if (!currentRequest()) return;
       setStatus("ready");
     } catch (e) {
+      if (!isCurrent()) return;
       if (e instanceof Error && e.name !== "AbortError") toast.error(e.message);
       setStatus("error");
     } finally {
-      ref.current?.focus({ preventScroll: true });
+      if (isCurrent()) ref.current?.focus({ preventScroll: true });
     }
   }
   function selectQuickAction(action: ChatQuickAction) {

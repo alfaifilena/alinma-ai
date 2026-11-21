@@ -28,6 +28,7 @@ import { AssistantAvatar } from "./assistant-avatar";
 import { money } from "@/lib/banking/engine";
 import { BackArrow } from "./back-navigation";
 import { ThemeToggle } from "./theme-toggle";
+import { useChatSession } from "./chat-session";
 export const navigation = [
   { to: "/", name: "الرئيسية", icon: Home },
   { to: "/transfers", name: "التحويلات", icon: ArrowLeftRight },
@@ -259,7 +260,10 @@ export function SectionTitle({
 }
 function Confirmation() {
   const { state, act, busy } = useBank();
-  const p = state.pending;
+  const { active, initialPendingId, isCurrent } = useChatSession();
+  // A prior chat's pending ledger entry is not a new conversational confirmation.
+  const pending = state.pending;
+  const p = pending?.initiated_from === "chat" && (!active || pending.id === initialPendingId) ? null : pending;
   const [receipt, setReceipt] = useState("");
   const [dismissed, setDismissed] = useState("");
   const [now, setNow] = useState(Date.now());
@@ -330,7 +334,7 @@ function Confirmation() {
             onClick={async () => {
               if (!p) return;
               const result = await act({ kind: "confirm", id: p.id });
-              if (result?.executed.includes(p.id)) setReceipt(p.id);
+              if (result?.executed.includes(p.id) && (p.initiated_from !== "chat" || isCurrent())) setReceipt(p.id);
             }}
           >
             {busy ? "جارٍ التنفيذ…" : "تأكيد العملية"}

@@ -44,7 +44,7 @@ use the editor.
 - Compare three repayment durations of the selected product using the reference amortization helper and documented reference limits; persist chosen months and its calculated requested installment through the existing profile selection action so employee reports reproduce the scenario.
 - Demo role selection authorizes only synthetic hackathon actions and is never production bank employee authentication.
 - Use Gateway Responses streaming with validated session-scoped client history, read-only tools and separate visual confirmations; never persist conversation text in the banking document.
-- Keep the temporary conversation and financing intake in the shared session provider keyed by a server-issued session cookie; rotate only that cookie on session end so durable banking identity and records survive.
+- Keep conversation and intake memory-only in a provider keyed by assistant visibility, server chat cookie and customer; leaving the assistant destroys its state, invalidates late responses and hides prior chat confirmations without modifying durable banking records.
 - Calculate validated financing drafts locally with the shared deterministic assessment before navigating; only scenario persistence and application submission require the customer role.
 - Bound the assistant to the visual viewport and scroll its conversation container; explicit sends resume following after manual upward scrolling.
 - Dispatch assistant quick actions through existing chat reads and deterministic financing intake; pause rather than erase intake when switching services, preserving confirmation-only money movement.

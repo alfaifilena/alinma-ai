@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useRef, type ReactNode } from "react";
 import { useSuspenseQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { useLocation } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { getBankState, bankingAction } from "@/lib/banking/banking.functions";
 import type { z } from "zod";
@@ -21,6 +22,7 @@ const BankContext = createContext<{
   refresh: () => Promise<void>;
 } | null>(null);
 export function BankProvider({ children }: { children: ReactNode }) {
+  const chatActive = useLocation({ select: (location) => location.pathname === "/assistant" });
   const [busy, setBusy] = useState(false);
   const { data: state } = useSuspenseQuery({
     ...bankOptions,
@@ -58,7 +60,7 @@ export function BankProvider({ children }: { children: ReactNode }) {
         },
       }}
     >
-      <ChatSessionProvider key={`${state.chatSessionId}-${state.customer}`} sessionId={state.chatSessionId} customer={state.customer} delivery={state.messages}>
+      <ChatSessionProvider key={`${state.chatSessionId}-${state.customer}-${chatActive}`} sessionId={state.chatSessionId} customer={state.customer} delivery={state.messages} active={chatActive} pendingId={state.pending?.id ?? ""}>
       <FinancingFlowProvider
         key={state.customer}
         customer={state.customer}
