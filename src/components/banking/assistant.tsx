@@ -85,7 +85,7 @@ export function Assistant() {
       const height = viewport?.height ?? window.innerHeight;
       const keyboard = height < window.innerHeight - 100;
       layout.current.closest(".bank-shell")?.setAttribute("data-chat-keyboard", String(keyboard));
-      const reserve = window.innerWidth <= 640 && !keyboard ? 88 : 12;
+      const reserve = window.innerWidth <= 640 && !keyboard ? 92 : 12;
       const top = layout.current.getBoundingClientRect().top;
       layout.current.style.setProperty("--chat-height", `${Math.max(180, height - top - reserve)}px`);
     };
