@@ -118,10 +118,20 @@ export function BankingShell({ children }: { children: ReactNode }) {
           </div>
           <div className="flex items-center gap-2">
             <ThemeToggle />
-            <Button variant="ghost" size="icon" aria-label="تسجيل الخروج" title="تسجيل الخروج" disabled={busy} onClick={async () => {
-              if (path === "/assistant") await navigate({ to: "/assistant", search: {}, replace: true });
-              await act({ kind: "endChatSession" });
-            }}><LogOut className="h-5 w-5" /></Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="تسجيل الخروج"
+              title="تسجيل الخروج"
+              disabled={busy}
+              onClick={async () => {
+                if (path === "/assistant")
+                  await navigate({ to: "/assistant", search: {}, replace: true });
+                await act({ kind: "endChatSession" });
+              }}
+            >
+              <LogOut className="h-5 w-5" />
+            </Button>
             <Button
               variant="outline"
               size="sm"
@@ -154,30 +164,47 @@ export function BankingShell({ children }: { children: ReactNode }) {
         </header>
         <main className="page-body">
           <div className="app-notice-access">
-            <Button type="button" variant="ghost" size="sm" onClick={() => setDisclosure(true)} aria-label="حول التطبيق — الإفصاح" title="حول التطبيق — الإفصاح">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setDisclosure(true)}
+              aria-label="حول التطبيق — الإفصاح"
+              title="حول التطبيق — الإفصاح"
+            >
               <Info aria-hidden="true" />
               حول التطبيق
             </Button>
           </div>
-          {path !== "/" && <div className="mb-3 flex justify-start"><BackArrow /></div>}
+          {path !== "/" && (
+            <div className="mb-3 flex justify-start">
+              <BackArrow />
+            </div>
+          )}
           {children}
         </main>
       </div>
       <nav className="bottom-nav">
-        {navigation.filter((n) => ["/", "/transfers", "/payments", "/financing"].includes(n.to)).map((n) => (
-          <Link key={n.to} to={n.to} data-active={path === n.to}>
-            <n.icon />
-            {n.name}
-          </Link>
-        ))}
+        {navigation
+          .filter((n) => ["/", "/transfers", "/payments", "/financing"].includes(n.to))
+          .map((n) => (
+            <Link key={n.to} to={n.to} data-active={path === n.to}>
+              <n.icon />
+              {n.name}
+            </Link>
+          ))}
       </nav>
       <Dialog open={disclosure} onOpenChange={setDisclosure}>
         <DialogContent dir="rtl">
           <DialogTitle>حول التطبيق</DialogTitle>
           <DialogDescription className="leading-8">
-            الإنماء الذكي نموذج أولي لعرض تجربة مصرفية. جميع العمليات والأرصدة المعروضة محاكاة، ولا تُنفذ معاملات مالية حقيقية أو موافقات تمويلية رسمية. التطبيق ليس خدمة رسمية لمصرف الإنماء ولا يمثل المصرف.
+            الإنماء الذكي نموذج أولي لعرض تجربة مصرفية. جميع العمليات والأرصدة المعروضة محاكاة، ولا
+            تُنفذ معاملات مالية حقيقية أو موافقات تمويلية رسمية. التطبيق ليس خدمة رسمية لمصرف
+            الإنماء ولا يمثل المصرف.
           </DialogDescription>
-          <Button type="button" onClick={() => setDisclosure(false)}>إغلاق</Button>
+          <Button type="button" onClick={() => setDisclosure(false)}>
+            إغلاق
+          </Button>
         </DialogContent>
       </Dialog>
       <Dialog open={search} onOpenChange={setSearch}>
@@ -260,10 +287,13 @@ export function SectionTitle({
 }
 function Confirmation() {
   const { state, act, busy } = useBank();
-  const { active, initialPendingId, isCurrent } = useChatSession();
+  const { active, initialPendingId, isCurrent, setMessages } = useChatSession();
   // A prior chat's pending ledger entry is not a new conversational confirmation.
   const pending = state.pending;
-  const p = pending?.initiated_from === "chat" && (!active || pending.id === initialPendingId) ? null : pending;
+  const p =
+    pending?.initiated_from === "chat" && (!active || pending.id === initialPendingId)
+      ? null
+      : pending;
   const [receipt, setReceipt] = useState("");
   const [dismissed, setDismissed] = useState("");
   const [now, setNow] = useState(Date.now());
@@ -333,8 +363,19 @@ function Confirmation() {
             disabled={busy || expired}
             onClick={async () => {
               if (!p) return;
-              const result = await act({ kind: "confirm", id: p.id });
-              if (result?.executed.includes(p.id) && (p.initiated_from !== "chat" || isCurrent())) setReceipt(p.id);
+              const result = await act({ kind: "confirm", id: p.id }, (message) => {
+                if (p.initiated_from === "chat" && isCurrent())
+                  setMessages((previous) => [
+                    ...previous,
+                    {
+                      id: crypto.randomUUID(),
+                      role: "assistant",
+                      parts: [{ type: "text", text: message }],
+                    },
+                  ]);
+              });
+              if (result?.executed.includes(p.id) && (p.initiated_from !== "chat" || isCurrent()))
+                setReceipt(p.id);
             }}
           >
             {busy ? "جارٍ التنفيذ…" : "تأكيد العملية"}

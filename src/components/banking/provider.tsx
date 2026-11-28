@@ -8,6 +8,7 @@ import type { z } from "zod";
 import type { actionSchema } from "@/lib/banking/service.server";
 import { FinancingFlowProvider } from "./financing-flow";
 import { ChatSessionProvider } from "./chat-session";
+import { bankingErrorMessage } from "@/lib/banking/errors";
 export const bankOptions = {
   queryKey: ["bank-state"],
   queryFn: () => getBankState(),
@@ -18,7 +19,10 @@ type State = Awaited<ReturnType<typeof getBankState>>;
 const BankContext = createContext<{
   state: State;
   busy: boolean;
-  act: (input: z.infer<typeof actionSchema>) => Promise<State | undefined>;
+  act: (
+    input: z.infer<typeof actionSchema>,
+    onFailure?: (message: string) => void,
+  ) => Promise<State | undefined>;
   refresh: () => Promise<void>;
 } | null>(null);
 export function BankProvider({ children }: { children: ReactNode }) {
@@ -31,7 +35,7 @@ export function BankProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const action = useServerFn(bankingAction);
   const inFlight = useRef(false);
-  async function act(input: z.infer<typeof actionSchema>) {
+  async function act(input: z.infer<typeof actionSchema>, onFailure?: (message: string) => void) {
     if (inFlight.current) return undefined;
     inFlight.current = true;
     setBusy(true);
@@ -41,7 +45,9 @@ export function BankProvider({ children }: { children: ReactNode }) {
       queryClient.setQueryData(["bank-state"], result);
       return result;
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "تعذر إتمام العملية");
+      const message = bankingErrorMessage(e);
+      toast.error(message);
+      onFailure?.(message);
       await queryClient.invalidateQueries({ queryKey: ["bank-state"] });
       return undefined;
     } finally {
@@ -66,9 +72,16 @@ export function BankProvider({ children }: { children: ReactNode }) {
         profile={state.profile}
         productId={state.selectedProduct}
       >
-      <ChatSessionProvider key={`${state.chatSessionId}-${state.customer}-${chatActive}`} sessionId={state.chatSessionId} customer={state.customer} delivery={state.messages} active={chatActive} pendingId={state.pending?.id ?? ""}>
-        {children}
-      </ChatSessionProvider>
+        <ChatSessionProvider
+          key={`${state.chatSessionId}-${state.customer}-${chatActive}`}
+          sessionId={state.chatSessionId}
+          customer={state.customer}
+          delivery={state.messages}
+          active={chatActive}
+          pendingId={state.pending?.id ?? ""}
+        >
+          {children}
+        </ChatSessionProvider>
       </FinancingFlowProvider>
     </BankContext.Provider>
   );

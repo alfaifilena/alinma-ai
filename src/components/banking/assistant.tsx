@@ -25,6 +25,8 @@ import { Heading } from "./shell";
 import { beneficiaries, messageSchema, type BankMessage } from "@/lib/banking/state";
 import { normalizeArabic } from "@/lib/banking/engine";
 import { z } from "zod";
+import { bankingErrorMessage, bankingErrors } from "@/lib/banking/errors";
+import { parseAmount } from "@/lib/banking/pre-assessment";
 const eventSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("delta"), text: z.string() }),
   z.object({ type: z.literal("tool"), name: z.string() }),
@@ -42,7 +44,9 @@ interface Recognition {
 }
 function ScrollAfterSend({ revision }: { revision: number }) {
   const { scrollToBottom } = useStickToBottomContext();
-  useEffect(() => { if (revision) void scrollToBottom({ animation: "instant" }); }, [revision, scrollToBottom]);
+  useEffect(() => {
+    if (revision) void scrollToBottom({ animation: "instant" });
+  }, [revision, scrollToBottom]);
   return null;
 }
 export function Assistant() {
@@ -87,7 +91,10 @@ export function Assistant() {
       layout.current.closest(".bank-shell")?.setAttribute("data-chat-keyboard", String(keyboard));
       const reserve = window.innerWidth <= 640 && !keyboard ? 92 : 12;
       const top = layout.current.getBoundingClientRect().top;
-      layout.current.style.setProperty("--chat-height", `${Math.max(180, height - top - reserve)}px`);
+      layout.current.style.setProperty(
+        "--chat-height",
+        `${Math.max(180, height - top - reserve)}px`,
+      );
     };
     resize();
     viewport?.addEventListener("resize", resize);
@@ -107,7 +114,10 @@ export function Assistant() {
       intake.answer(value);
       return;
     }
-    if (!fromQuickAction && /تمويل|سياره|شقه|قرض|بيت|عقار/.test(normalizeArabic(value).replace(/ة/g, "ه"))) {
+    if (
+      !fromQuickAction &&
+      /تمويل|سياره|شقه|قرض|بيت|عقار/.test(normalizeArabic(value).replace(/ة/g, "ه"))
+    ) {
       setText("");
       intake.start(value);
       return;
@@ -135,7 +145,11 @@ export function Assistant() {
       if (!currentRequest()) return;
       if (!response.ok || !response.body) {
         if (response.status === 409) await refresh();
-        throw new Error(response.status === 409 ? "انتهت جلسة المحادثة. يرجى بدء محادثة جديدة." : "تعذر الاتصال بالمساعد");
+        throw new Error(
+          response.status === 409
+            ? "انتهت جلسة المحادثة. يرجى بدء محادثة جديدة."
+            : "تعذر الاتصال بالمساعد",
+        );
       }
       setMessages((prev) => [
         ...prev,
@@ -146,7 +160,10 @@ export function Assistant() {
       const decoder = new TextDecoder();
       for (;;) {
         const { done, value } = await reader.read();
-        if (!currentRequest()) { await reader.cancel(); return; }
+        if (!currentRequest()) {
+          await reader.cancel();
+          return;
+        }
         if (done) break;
         buffer += decoder.decode(value, { stream: true });
         const lines = buffer.split("\n");
@@ -167,7 +184,10 @@ export function Assistant() {
           if (event.type === "tool")
             setMessages((prev) => prev.map((m) => (m.id === id ? { ...m, tool: event.name } : m)));
           if (event.type === "error") throw new Error(event.text);
-          if (event.type === "done") setMessages((previous) => previous.map((message) => message.id === id ? event.message : message));
+          if (event.type === "done")
+            setMessages((previous) =>
+              previous.map((message) => (message.id === id ? event.message : message)),
+            );
         }
       }
       if (!currentRequest()) return;
@@ -176,7 +196,7 @@ export function Assistant() {
       setStatus("ready");
     } catch (e) {
       if (!isCurrent()) return;
-      if (e instanceof Error && e.name !== "AbortError") toast.error(e.message);
+      if (e instanceof Error && e.name !== "AbortError") toast.error(bankingErrorMessage(e));
       setStatus("error");
     } finally {
       if (isCurrent()) ref.current?.focus({ preventScroll: true });
@@ -231,7 +251,14 @@ export function Assistant() {
   const lastUser = [...messages].reverse().find((m) => m.role === "user")?.parts[0]?.text ?? "";
   const normalized = normalizeArabic(lastUser);
   const isTransfer = /حول|تحويل/.test(normalized);
-  const amount = Number(lastUser.match(/\d+(?:\.\d+)?/)?.[0] ?? 0);
+  const amount = parseAmount(lastUser) ?? 0;
+  const operationFailure = (message: string) => {
+    if (!isCurrent()) return;
+    setMessages((previous) => [
+      ...previous,
+      { id: crypto.randomUUID(), role: "assistant", parts: [{ type: "text", text: message }] },
+    ]);
+  };
   const matches = isTransfer
     ? beneficiaries.filter(
         (b) =>
@@ -247,19 +274,38 @@ export function Assistant() {
       <Heading title="المساعد الذكي" />
       <div className="chat-layout" ref={layout} data-services-open={showQuickActions}>
         <div className="chat-services">
-          {emptyConversation && <p className="chat-welcome">مرحبًا {state.name.split(" ")[0]}، كيف يمكنني مساعدتك؟</p>}
+          {emptyConversation && (
+            <p className="chat-welcome">مرحبًا {state.name.split(" ")[0]}، كيف يمكنني مساعدتك؟</p>
+          )}
           {showQuickActions ? (
             <>
               {!emptyConversation && (
-                <Button type="button" variant="ghost" size="sm" className="chat-services-toggle" aria-expanded="true" onClick={() => setQuickActionsOpen(false)}>
-                  <LayoutGrid />الخدمات السريعة<ChevronUp />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="chat-services-toggle"
+                  aria-expanded="true"
+                  onClick={() => setQuickActionsOpen(false)}
+                >
+                  <LayoutGrid />
+                  الخدمات السريعة
+                  <ChevronUp />
                 </Button>
               )}
               <ChatQuickActions onAction={selectQuickAction} disabled={responding || busy} />
             </>
           ) : (
-            <Button type="button" variant="ghost" size="sm" className="chat-services-toggle" aria-expanded="false" onClick={() => setQuickActionsOpen(true)}>
-              <LayoutGrid />الخدمات السريعة
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="chat-services-toggle"
+              aria-expanded="false"
+              onClick={() => setQuickActionsOpen(true)}
+            >
+              <LayoutGrid />
+              الخدمات السريعة
             </Button>
           )}
         </div>
@@ -278,6 +324,19 @@ export function Assistant() {
             {status === "submitted" && <Shimmer>جارٍ فهم طلبك…</Shimmer>}
             {isTransfer && matches.length > 0 && status === "ready" && (
               <div className="space-y-2">
+                {matches.length > 1 && (
+                  <p>يوجد أكثر من مستفيد مطابق للاسم. يُرجى اختيار المستفيد المطلوب.</p>
+                )}
+                {amount <= 0 && (
+                  <p role="alert" className="text-destructive">
+                    {bankingErrors.invalidAmount}
+                  </p>
+                )}
+                {amount > state.balance && (
+                  <p role="alert" className="text-destructive">
+                    {bankingErrors.insufficientBalance}
+                  </p>
+                )}
                 {matches.map((b) => (
                   <div
                     key={b.id}
@@ -294,7 +353,16 @@ export function Assistant() {
                       disabled={amount <= 0 || busy}
                       onClick={() => {
                         setScrollRevision((previous) => previous + 1);
-                        void act({ kind: "prepare", operation: "transfer", amount, destination: b.id, initiated_from: "chat" });
+                        void act(
+                          {
+                            kind: "prepare",
+                            operation: "transfer",
+                            amount,
+                            destination: b.id,
+                            initiated_from: "chat",
+                          },
+                          operationFailure,
+                        );
                       }}
                     >
                       اختيار ومراجعة
@@ -311,7 +379,17 @@ export function Assistant() {
                   <Button
                     key={b.id}
                     variant="outline"
-                    onClick={() => act({ kind: "prepare", operation: "bill", destination: b.id, initiated_from: "chat" })}
+                    onClick={() =>
+                      act(
+                        {
+                          kind: "prepare",
+                          operation: "bill",
+                          destination: b.id,
+                          initiated_from: "chat",
+                        },
+                        operationFailure,
+                      )
+                    }
                   >
                     مراجعة دفع {b.name}
                   </Button>
@@ -325,7 +403,10 @@ export function Assistant() {
             ))}
             {intake.card}
           </ConversationContent>
-          <ConversationScrollButton aria-label="الانتقال إلى أحدث رسالة" title="الانتقال إلى أحدث رسالة" />
+          <ConversationScrollButton
+            aria-label="الانتقال إلى أحدث رسالة"
+            title="الانتقال إلى أحدث رسالة"
+          />
         </Conversation>
         <PromptInput className="chat-composer" onSubmit={({ text: value }) => send(value)}>
           <PromptInputTextarea
@@ -350,7 +431,9 @@ export function Assistant() {
               {listening ? "جارٍ الاستماع…" : ""}
             </span>
             <PromptInputSubmit
-              aria-label={status === "streaming" || status === "submitted" ? "إيقاف الرد" : "إرسال الرسالة"}
+              aria-label={
+                status === "streaming" || status === "submitted" ? "إيقاف الرد" : "إرسال الرسالة"
+              }
               className="mr-auto"
               status={status}
               disabled={!text.trim() && status !== "streaming"}

@@ -3,6 +3,7 @@ import { initialState, stateSchema } from "@/lib/banking/state";
 import { executeVirtual, switchAccount } from "@/lib/banking/virtual";
 import { compareProducts } from "@/lib/banking/scenarios";
 import { products } from "@/lib/banking/catalog";
+import { bankingErrors } from "@/lib/banking/errors";
 const fresh = () => structuredClone(initialState);
 const pending = (
   s: ReturnType<typeof fresh>,
@@ -14,13 +15,47 @@ const pending = (
     id: "operation-1",
     kind,
     amount,
-    destination,
+    destination: kind === "save" ? "savings" : kind === "protect" ? "current" : destination,
     label: "تجربة",
     createdAt: "2026-11-19T00:00:00.000Z",
     expiresAt: "2026-11-19T00:05:00.000Z",
   };
 };
 describe("confirmed fictional banking", () => {
+  it("revalidates beneficiaries during execution before touching the ledger", () => {
+    const s = fresh();
+    pending(s, "transfer", 500, "unknown");
+    const before = structuredClone(s);
+    expect(() => executeVirtual(s, "operation-1", "2026-11-19")).toThrow(bankingErrors.beneficiary);
+    expect(s).toEqual(before);
+  });
+  it("rejects an already-paid bill at execution even with an insufficient balance", () => {
+    const s = fresh();
+    pending(s, "bill", 345.8, "electric");
+    const bill = s.bills[0];
+    if (!bill) throw new Error("missing bill");
+    bill.paid = true;
+    s.balance = 0;
+    const before = structuredClone(s);
+    expect(() => executeVirtual(s, "operation-1", "2026-11-19")).toThrow(bankingErrors.paidBill);
+    expect(s).toEqual(before);
+  });
+  it("rejects a repeated card-state change with a different id", () => {
+    const s = fresh();
+    s.cardFrozen = true;
+    s.pending = {
+      id: "card",
+      kind: "card",
+      amount: 0,
+      destination: "3835",
+      label: "بطاقة",
+      cardFrozen: true,
+      expiresAt: "2026-11-19T00:05:00.000Z",
+    };
+    const before = structuredClone(s);
+    expect(() => executeVirtual(s, "card", "2026-11-19")).toThrow(bankingErrors.card);
+    expect(s).toEqual(before);
+  });
   it("5000 minus a confirmed 500 transfer is 4500", () => {
     const s = fresh();
     s.balance = 5000;

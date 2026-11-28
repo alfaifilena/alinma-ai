@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { bankingErrors } from "./errors";
 export const money = (n: number | null | undefined) =>
   n == null || !Number.isFinite(n)
     ? "غير متاح"
@@ -168,6 +169,49 @@ export function assess(p: FinancialProfile) {
 }
 export const safeSavings = (balance: number, upcoming: number, spending: number, buffer: number) =>
   Math.max(0, Math.floor((balance - upcoming - spending - buffer) / 50) * 50);
+export function savingsOpportunity(s: {
+  balance: number;
+  buffer: number;
+  profile: FinancialProfile;
+  bills: { amount: number; paid: boolean }[];
+}) {
+  const expenses = expenseFields.map(([key]) => s.profile.expenses[key]);
+  const obligations = [
+    s.profile.bank,
+    s.profile.otherBank,
+    s.profile.employerLoan,
+    s.profile.familyLoan,
+    s.profile.otherLoan,
+  ];
+  const values = [
+    ...expenses,
+    ...obligations,
+    s.balance,
+    s.buffer,
+    ...s.bills.map((bill) => bill.amount),
+  ];
+  if (values.some((value) => typeof value !== "number" || !Number.isFinite(value) || value < 0))
+    return {
+      suggested: null,
+      spending: null,
+      upcoming: null,
+      buffer: s.buffer,
+      limitation: bankingErrors.savingsMissing,
+    };
+  const spending = [...expenses, ...obligations].reduce<number>(
+    (sum, value) => sum + (value ?? 0),
+    0,
+  );
+  const upcoming = s.bills.filter((bill) => !bill.paid).reduce((sum, bill) => sum + bill.amount, 0);
+  return {
+    suggested: safeSavings(s.balance, upcoming, spending, s.buffer),
+    spending,
+    upcoming,
+    buffer: s.buffer,
+    limitation:
+      "تقدير محافظ وفق المصاريف والالتزامات المسجلة؛ تُحجز الفواتير أيضًا وقد تتداخل مع هذه المبالغ. لا يشمل مصاريف غير مسجلة أو توقعًا لموعد الدخل القادم.",
+  };
+}
 export function shortfalls<T extends { amount: number; due: string; paid: boolean }>(
   balance: number,
   payments: T[],
@@ -183,7 +227,14 @@ export function shortfalls<T extends { amount: number; due: string; paid: boolea
     });
 }
 export function validateDebit(balance: number, amount: number) {
-  z.number().positive().finite().parse(amount);
-  if (amount > balance) throw new Error("الرصيد المتاح لا يكفي لهذه العملية");
-  return Math.round((balance - amount) * 100) / 100;
+  if (
+    !Number.isFinite(amount) ||
+    amount <= 0 ||
+    amount > 10000000 ||
+    Math.abs(amount * 100 - Math.round(amount * 100)) > 0.000001
+  )
+    throw new Error(bankingErrors.invalidAmount);
+  if (!Number.isFinite(balance) || balance < 0) throw new Error(bankingErrors.unavailable);
+  if (amount > balance) throw new Error(bankingErrors.insufficientBalance);
+  return (Math.round(balance * 100) - Math.round(amount * 100)) / 100;
 }

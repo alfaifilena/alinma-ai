@@ -17,7 +17,8 @@ import { Heading } from "./shell";
 import { useBank } from "./provider";
 import { BankCard, Transactions } from "./dashboard";
 import { beneficiaries } from "@/lib/banking/state";
-import { money, normalizeArabic, safeSavings, shortfalls } from "@/lib/banking/engine";
+import { money, normalizeArabic, savingsOpportunity, shortfalls } from "@/lib/banking/engine";
+import { bankingErrors } from "@/lib/banking/errors";
 function InternalTransfer() {
   const { state, act, busy } = useBank();
   const [source, setSource] = useState<"current" | "savings">("savings");
@@ -74,7 +75,7 @@ function InternalTransfer() {
       </div>
       {value > balance && (
         <p role="alert" className="mb-3 text-sm text-destructive">
-          الرصيد المتاح لا يكفي لهذه العملية
+          {bankingErrors.insufficientBalance}
         </p>
       )}
       <Button
@@ -124,6 +125,16 @@ export function Transfers() {
             }}
           />
           <label className="field-label">المستفيدون المحفوظون</label>
+          {Number(amount) > state.balance && (
+            <p role="alert" className="mb-4 text-sm text-destructive">
+              {bankingErrors.insufficientBalance}
+            </p>
+          )}
+          {amount !== "" && (!Number.isFinite(Number(amount)) || Number(amount) <= 0) && (
+            <p role="alert" className="mb-4 text-sm text-destructive">
+              {bankingErrors.invalidAmount}
+            </p>
+          )}
           <input
             className="field mb-4"
             placeholder="ابحثي بالاسم أو الاسم المختصر"
@@ -156,7 +167,7 @@ export function Transfers() {
           {!matches.length && <p className="py-8 text-muted-foreground">لا يوجد مستفيد مطابق.</p>}
           <Button
             className="mt-6 w-full"
-            disabled={!selected || Number(amount) <= 0 || busy}
+            disabled={!selected || !Number.isFinite(Number(amount)) || Number(amount) <= 0 || busy}
             onClick={() =>
               act({
                 kind: "prepare",
@@ -259,13 +270,14 @@ export function Savings() {
   const [analyzed, setAnalyzed] = useState(false);
   const [amount, setAmount] = useState("");
   const upcoming = state.bills.filter((b) => !b.paid).reduce((s, b) => s + b.amount, 0);
-  const safe = safeSavings(state.balance, upcoming, 5400, state.buffer);
+  const opportunity = savingsOpportunity(state);
+  const safe = opportunity.suggested;
   const savingsHistory = state.transactions.filter((transaction) =>
     ["save", "protect", "internal"].includes(transaction.type),
   );
   function discoverSavings() {
     setAnalyzed(true);
-    setAmount(String(safe));
+    setAmount(safe === null ? "" : String(safe));
   }
   return (
     <>
@@ -327,12 +339,12 @@ export function Savings() {
           }}
         />
         <p className="mt-4 text-xs text-muted-foreground">
-          نتوقع 5,400 ر.س للمصاريف الأساسية حتى الدخل القادم، إضافة إلى المستحقات ومبلغ الأمان.
+          {opportunity.spending === null
+            ? bankingErrors.savingsMissing
+            : `المصاريف والالتزامات المسجلة: ${money(opportunity.spending)} ر.س، إضافة إلى الفواتير غير المدفوعة ومبلغ الأمان.`}{" "}
+          {opportunity.limitation}
         </p>
-        <Button
-          className="mt-5"
-          onClick={discoverSavings}
-        >
+        <Button className="mt-5" onClick={discoverSavings}>
           <Wallet />
           تحليل الادخار الآن
         </Button>
@@ -341,7 +353,11 @@ export function Savings() {
         <section className="py-7">
           <span className="status">تحليل القدرة على الادخار</span>
           <h3 className="mt-4 text-xl">
-            {safe > 0 ? "تتوفر فرصة آمنة للادخار" : "الأولوية الآن لتغطية مستحقاتك"}
+            {safe === null
+              ? "معلومات الادخار غير مكتملة"
+              : safe > 0
+                ? "تتوفر فرصة متوقعة للادخار"
+                : "الأولوية الآن لتغطية مستحقاتك"}
           </h3>
           <p className="my-4 text-sm text-muted-foreground">
             الفائض المتوقع: {money(safe)} ر.س بعد حجز المصاريف والمستحقات ومبلغ الأمان.
@@ -351,7 +367,7 @@ export function Savings() {
             className="field max-w-sm"
             type="number"
             min="0"
-            max={safe}
+            max={safe ?? 0}
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
           />
@@ -360,7 +376,7 @@ export function Savings() {
           </p>
           <div className="flex gap-3">
             <Button
-              disabled={busy || Number(amount) <= 0 || Number(amount) > safe}
+              disabled={busy || safe === null || Number(amount) <= 0 || Number(amount) > safe}
               onClick={() => act({ kind: "prepare", operation: "save", amount: Number(amount) })}
             >
               ادخري الآن
@@ -378,17 +394,26 @@ export function Savings() {
         ) : (
           savingsHistory.map((transaction) => (
             <div className="transaction" key={transaction.id}>
-              <div className="transaction-icon"><ArrowLeftRight className="h-4 w-4" /></div>
+              <div className="transaction-icon">
+                <ArrowLeftRight className="h-4 w-4" />
+              </div>
               <div>
                 <p>{transaction.name}</p>
                 <small>
                   {new Date(transaction.date).toLocaleDateString("ar-SA", {
-                    day: "numeric", month: "long", calendar: "gregory", timeZone: "Asia/Riyadh",
+                    day: "numeric",
+                    month: "long",
+                    calendar: "gregory",
+                    timeZone: "Asia/Riyadh",
                   })}
-                  {" · "}{transaction.amount < 0 ? "إيداع في الادخار" : "سحب من الادخار"}
+                  {" · "}
+                  {transaction.amount < 0 ? "إيداع في الادخار" : "سحب من الادخار"}
                 </small>
               </div>
-              <strong dir="ltr" className={`transaction-amount ${transaction.amount < 0 ? "text-success" : ""}`}>
+              <strong
+                dir="ltr"
+                className={`transaction-amount ${transaction.amount < 0 ? "text-success" : ""}`}
+              >
                 {transaction.amount < 0 ? "+" : "−"} {money(Math.abs(transaction.amount))} ر.س
               </strong>
             </div>
@@ -400,13 +425,14 @@ export function Savings() {
 }
 export function Upcoming() {
   const { state, act, busy } = useBank();
-  const risks = shortfalls(state.balance, state.bills, 500);
+  const risks = shortfalls(state.balance, state.bills, state.buffer);
   return (
     <>
       <Heading title="المستحقات القادمة" subtitle="نظرة استباقية تحميك من نقص الرصيد." />
       <div className="mb-6 flex items-center gap-3 rounded-lg bg-muted p-4 text-sm">
         <ShieldCheck className="h-5 w-5" />
-        توقع حسابي حسب ترتيب الاستحقاقات، مع حجز 500 ر.س للمصاريف الضرورية.
+        توقع حسابي حسب الفواتير المسجلة وترتيب الاستحقاقات، مع حجز مبلغ الأمان المسجل:{" "}
+        {money(state.buffer)} ر.س.
       </div>
       {risks.map((b) => (
         <div key={b.id} className="panel mb-4">

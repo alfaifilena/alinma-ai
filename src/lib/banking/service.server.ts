@@ -1,13 +1,22 @@
 import { getCookie, setCookie, setResponseHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { initialState, stateSchema, type BankState } from "./state";
-import { profileSchema, safeSavings, shortfalls, validateDebit } from "./engine";
+import { profileSchema, savingsOpportunity, shortfalls, validateDebit } from "./engine";
+import { bankingErrors } from "./errors";
 import { beneficiaries } from "./state";
 import { products } from "./catalog";
 import { executeVirtual, switchAccount, appendOperationChat } from "./virtual";
 import { CONFIRMATION_TTL_MS, demoCookieOptions } from "./confirmation";
 import { assessProduct } from "./scenarios";
 import { withoutConversation } from "./chat-session";
+class BankingConflictError extends Error {}
+// Cache only the module import, never customer state or authorization decisions.
+// All concurrent requests use the same service-client module initialization.
+let adminModule: Promise<typeof import("@/integrations/supabase/client.server")> | undefined;
+function getDemoAdmin() {
+  adminModule ??= import("@/integrations/supabase/client.server");
+  return adminModule;
+}
 
 export function getChatSessionId(renew = false) {
   const existing = getCookie("alinma_chat");
@@ -27,7 +36,7 @@ async function hash(value: string) {
 export async function getDemoSession(requireExisting = false) {
   setResponseHeader("Cache-Control", "private, no-store");
   const chatSessionId = getChatSessionId();
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { supabaseAdmin } = await getDemoAdmin();
   let token = getCookie("alinma_demo");
   if (!token && requireExisting)
     throw new Error("تعذر الوصول إلى جلسة الحساب. حدّثي الصفحة ثم أعيدي مراجعة العملية.");
@@ -53,12 +62,17 @@ export async function getDemoSession(requireExisting = false) {
       chatSessionId,
       state: withoutConversation(parsed),
     };
-    if (parsed.messages.length || Object.values(parsed.accounts).some((account) => account.messages.length)) {
+    if (
+      parsed.messages.length ||
+      Object.values(parsed.accounts).some((account) => account.messages.length)
+    ) {
       await saveDemo(session, session.state);
       session.revision += 1;
     }
     return session;
   }
+  if (requireExisting)
+    throw new Error("تعذر الوصول إلى جلسة الحساب. يُرجى تحديث الصفحة وإعادة مراجعة العملية.");
   const { data: created, error: insertError } = await supabaseAdmin
     .from("banking_demo_sessions")
     .insert({ token_hash: tokenHash, state: JSON.parse(JSON.stringify(initialState)) })
@@ -78,15 +92,19 @@ export async function saveDemo(
   state: BankState,
   role = session.role,
 ) {
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { supabaseAdmin } = await getDemoAdmin();
   const { data, error } = await supabaseAdmin
     .from("banking_demo_sessions")
-    .update({ state: JSON.parse(JSON.stringify(withoutConversation(state))), role, revision: session.revision + 1 })
+    .update({
+      state: JSON.parse(JSON.stringify(withoutConversation(state))),
+      role,
+      revision: session.revision + 1,
+    })
     .eq("id", session.id)
     .eq("revision", session.revision)
     .select("id");
-  if (error || !data?.length)
-    throw new Error("تغيّر الحساب خلال العملية. أعيدي المحاولة بعد التحديث.");
+  if (error) throw new Error(bankingErrors.unavailable);
+  if (!data?.length) throw new BankingConflictError(bankingErrors.conflict);
 }
 export const actionSchema = z.object({
   kind: z.enum([
@@ -106,7 +124,12 @@ export const actionSchema = z.object({
   ]),
   id: z.string().max(100).optional(),
   destination: z.string().max(100).optional(),
-  amount: z.number().finite().min(0).max(10000000).optional(),
+  amount: z
+    .number()
+    .finite(bankingErrors.invalidAmount)
+    .min(0, bankingErrors.invalidAmount)
+    .max(10000000, bankingErrors.invalidAmount)
+    .optional(),
   operation: z.enum(["transfer", "bill", "save", "protect", "internal"]).optional(),
   source: z.enum(["current", "savings"]).optional(),
   initiated_from: z.enum(["chat", "app"]).optional(),
@@ -167,29 +190,33 @@ export async function perform(input: z.infer<typeof actionSchema>) {
     if (input.kind === "prepare") {
       const kind = input.operation;
       if (!kind) throw new Error("حددي نوع العملية");
+      if (
+        input.source &&
+        kind !== "internal" &&
+        input.source !== (kind === "protect" ? "savings" : "current")
+      )
+        throw new Error(bankingErrors.invalidAccount);
       let amount = input.amount ?? 0;
       let label = "";
       let destination = input.destination ?? "";
       if (kind === "transfer") {
         const b = beneficiaries.find((b) => b.id === destination);
-        if (!b) throw new Error("اختاري مستفيدًا محفوظًا");
+        if (!b) throw new Error(bankingErrors.beneficiary);
         if (destination === `demo-${s.customer}`) throw new Error("اختاري حسابًا آخر للتحويل");
         label = `${b.name} — ${b.bank} — ****${b.last}`;
       }
       if (kind === "bill") {
-        const bill = s.bills.find((b) => b.id === destination && !b.paid);
-        if (!bill) throw new Error("الفاتورة غير موجودة أو مدفوعة");
+        const bill = s.bills.find((b) => b.id === destination);
+        if (bill?.paid) throw new Error(bankingErrors.paidBill);
+        if (!bill) throw new Error(bankingErrors.bill);
         amount = bill.amount;
         label = bill.name;
       }
       if (kind === "save") {
-        const max = safeSavings(
-          s.balance,
-          s.bills.filter((b) => !b.paid).reduce((n, b) => n + b.amount, 0),
-          5400,
-          s.buffer,
-        );
-        if (amount > max) throw new Error("المبلغ يتجاوز الفائض الآمن المتوقع");
+        validateDebit(s.balance, amount);
+        const max = savingsOpportunity(s).suggested;
+        if (max === null) throw new Error(bankingErrors.savingsMissing);
+        if (amount > max) throw new Error(bankingErrors.savingsLimit);
         label = "حساب الادخار";
         destination = "savings";
       }
@@ -199,7 +226,7 @@ export async function perform(input: z.infer<typeof actionSchema>) {
           !["current", "savings"].includes(destination) ||
           input.source === destination
         )
-          throw new Error("اختاري حسابين مختلفين للتحويل");
+          throw new Error(bankingErrors.invalidAccount);
         label =
           input.source === "savings"
             ? "تحويل داخلي من حساب الادخار إلى الحساب الجاري"
@@ -287,7 +314,19 @@ export async function perform(input: z.infer<typeof actionSchema>) {
       switchAccount(s, customer);
     }
   }
-  await saveDemo(session, s);
+  try {
+    await saveDemo(session, s);
+  } catch (error) {
+    if (!(error instanceof BankingConflictError) || input.kind !== "confirm") throw error;
+    // Never replay a debit after a lost revision race. Read the winning document
+    // to identify a completed duplicate or the actual changed-balance failure.
+    const latest = await getDemoSession(true);
+    if (latest.role !== "customer") throw new Error("انتقلي إلى حساب العميلة لإجراء العمليات");
+    if (latest.state.executed.includes(input.id ?? ""))
+      return { ...latest.state, demoRole: latest.role, chatSessionId: latest.chatSessionId };
+    executeVirtual(structuredClone(latest.state), input.id ?? "", date, latest.chatSessionId);
+    throw error;
+  }
   return { ...s, demoRole: session.role, chatSessionId: session.chatSessionId };
 }
 export async function toolRead(name: string, args: Record<string, unknown>, s: BankState) {
@@ -319,16 +358,7 @@ export async function toolRead(name: string, args: Record<string, unknown>, s: B
     return s.applications.filter((a) =>
       a.customerId ? a.customerId === s.customer : a.customer === s.name,
     );
-  if (name === "calculateSavingsOpportunity")
-    return {
-      suggested: safeSavings(
-        s.balance,
-        s.bills.filter((b) => !b.paid).reduce((n, b) => n + b.amount, 0),
-        5400,
-        s.buffer,
-      ),
-      buffer: s.buffer,
-    };
-  if (name === "detectPaymentShortfall") return shortfalls(s.balance, s.bills, 500);
+  if (name === "calculateSavingsOpportunity") return savingsOpportunity(s);
+  if (name === "detectPaymentShortfall") return shortfalls(s.balance, s.bills, s.buffer);
   throw new Error("أداة غير مدعومة");
 }

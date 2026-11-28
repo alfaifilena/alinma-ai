@@ -1,5 +1,9 @@
 # Alinma Smart AI
 
+- [x] Strengthen centralized banking validation and professional failed-operation handling without resetting accounts
+- [x] Verify insufficient funds, atomic concurrent/duplicate execution, bills, savings, cards and financing review
+- [x] Report findings, changed banking functions, passing tests and remaining demo limitations
+
 - [x] Add category-first conversational assessment and defer catalog product selection until continuation
 - [x] Preserve salary basis and answered fields in the independent detailed draft without changing formulas
 - [x] Verify all categories, mobile themes, results, submission and chat reset; retain unavailable auto duration pricing

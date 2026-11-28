@@ -59,3 +59,6 @@ use the editor.
 <!-- AGENT-MEMORY:END -->
 - Run the conversational financing pre-assessment as a deterministic client flow using reference formulas (never the model), prefilling only answered wizard fields and leaving unknowns blank.
 - Keep category intake unpriced until explicit catalog selection after assessment; preserve gross/net salary basis and keep the detailed draft outside the chat lifecycle so chat exit cannot discard it.
+- Validate debit amounts and pending destinations again against the latest session before revision-checked persistence; on a conflict read the winner without replaying money movement, so concurrent requests cannot overspend.
+- Derive savings reserves from recorded expenses, debts, bills and buffer with an explicit conservative limitation; missing inputs must not produce an invented spending forecast.
+- Share a lazily initialized service-client module import across concurrent demo requests; cache no customer data, roles or authorization results.

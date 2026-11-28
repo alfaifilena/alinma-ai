@@ -17,6 +17,7 @@ export function parseAmount(text: string): number | null {
     .replace(/[٠-٩]/g, (d) => String(arabicDigits.indexOf(d)))
     .replace(/[٬,]/g, "")
     .replace(/٫/g, ".");
+  if (/[-−]\s*\d/.test(western)) return null;
   if (/^\s*(لا|ما\s?عندي|مافي|ولا|صفر)(\s|$)/.test(western) && !/\d/.test(western)) return 0;
   const match = western.match(/\d+(?:\.\d+)?/);
   if (!match) return null;
@@ -36,8 +37,15 @@ export function parseSalaryBasis(text: string): "gross" | "net" | null {
 
 /** Only known bank commitments can be compared before a priced product exists. */
 export function categoryIndicators(answers: PreAnswers, basis: "gross" | "net" | null) {
-  return { dbr: basis === "gross" && answers.salary != null && answers.salary > 0 && answers.bankInstallments != null
-    ? answers.bankInstallments / answers.salary * 100 : null };
+  return {
+    dbr:
+      basis === "gross" &&
+      answers.salary != null &&
+      answers.salary > 0 &&
+      answers.bankInstallments != null
+        ? (answers.bankInstallments / answers.salary) * 100
+        : null,
+  };
 }
 
 /**
@@ -54,8 +62,7 @@ export function preliminaryAssessment(
   const { salary, bankInstallments, amount, months } = answers;
   if (salary == null || bankInstallments == null || amount == null) return null;
   const limits = durationLimits(product);
-  const monthly =
-    limits && months != null && amount > 0 ? installment(amount, months, rate) : null;
+  const monthly = limits && months != null && amount > 0 ? installment(amount, months, rate) : null;
   const commitments = bankInstallments + (monthly ?? 0);
   const dbr = salary > 0 ? (commitments / salary) * 100 : null;
   const capacity = Math.max(0, (salary * threshold) / 100 - commitments);
@@ -92,15 +99,20 @@ export function draftFromPreAssessment(
     calculated: false,
     chosenMonths: null,
     wizardStep: 1,
-    prefilled: [salaryBasis === "gross" ? "gross" : "net", "bank", "amount", ...(answers.months != null ? ["months"] : [])],
+    prefilled: [
+      salaryBasis === "gross" ? "gross" : "net",
+      "bank",
+      "amount",
+      ...(answers.months != null ? ["months"] : []),
+    ],
     profile: {
       ...draft.profile,
       basic: blank,
       housing: blank,
       transport: blank,
       allowances: blank,
-      gross: salaryBasis === "gross" ? answers.salary ?? blank : blank,
-      net: salaryBasis === "net" ? answers.salary ?? blank : blank,
+      gross: salaryBasis === "gross" ? (answers.salary ?? blank) : blank,
+      net: salaryBasis === "net" ? (answers.salary ?? blank) : blank,
       extra: blank,
       employerLoan: blank,
       familyLoan: blank,

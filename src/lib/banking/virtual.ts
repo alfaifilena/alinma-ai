@@ -1,5 +1,6 @@
-import { accountSchema, initialState, type BankState } from "./state";
-import { validateDebit } from "./engine";
+import { accountSchema, initialState, beneficiaries, type BankState } from "./state";
+import { validateDebit, savingsOpportunity } from "./engine";
+import { bankingErrors } from "./errors";
 import { confirmationExpired } from "./confirmation";
 
 export function appendOperationChat(
@@ -13,12 +14,15 @@ export function appendOperationChat(
   s.messages.push({
     id: stage === "result" ? operation.id : `${operation.id}-confirmation`,
     role: "assistant",
-    parts: [{
-      type: "text",
-      text: stage === "confirmation"
-        ? `يرجى مراجعة وتأكيد العملية: ${operation.label}، ${operation.amount} ريال. لم تُنفذ العملية بعد.`
-        : `اكتملت العملية بنجاح: ${operation.label}، ${operation.amount} ريال. الرصيد الجاري الآن ${s.balance} ريال، والادخار ${s.savings} ريال. المرجع ${operation.id.slice(0, 8)}.`,
-    }],
+    parts: [
+      {
+        type: "text",
+        text:
+          stage === "confirmation"
+            ? `يرجى مراجعة وتأكيد العملية: ${operation.label}، ${operation.amount} ريال. لم تُنفذ العملية بعد.`
+            : `اكتملت العملية بنجاح: ${operation.label}، ${operation.amount} ريال. الرصيد الجاري الآن ${s.balance} ريال، والادخار ${s.savings} ريال. المرجع ${operation.id.slice(0, 8)}.`,
+      },
+    ],
   });
 }
 
@@ -50,10 +54,11 @@ export function switchAccount(s: BankState, id: string) {
 export function executeVirtual(s: BankState, id: string, date: string, chatSessionId?: string) {
   if (s.executed.includes(id)) return false;
   const p = s.pending;
-  if (!p || p.id !== id) throw new Error("انتهت صلاحية التأكيد");
-  if (confirmationExpired(p, Date.parse(date))) throw new Error("انتهت صلاحية التأكيد");
+  if (!p || p.id !== id) throw new Error(bankingErrors.expired);
+  if (confirmationExpired(p, Date.parse(date))) throw new Error(bankingErrors.expired);
   if (p.kind === "card") {
-    if (p.cardFrozen === undefined) throw new Error("يرجى تجديد تأكيد البطاقة");
+    if (p.destination !== "3835" || p.cardFrozen === undefined || p.cardFrozen === s.cardFrozen)
+      throw new Error(bankingErrors.card);
     s.cardFrozen = p.cardFrozen;
     appendOperationChat(s, p, "result", chatSessionId);
     s.executed.push(p.id);
@@ -70,15 +75,32 @@ export function executeVirtual(s: BankState, id: string, date: string, chatSessi
     p.kind === "internal" &&
     (!p.source || !["current", "savings"].includes(p.destination) || p.source === p.destination)
   )
-    throw new Error("اختاري حسابين مختلفين للتحويل");
-  const source = fromSavings ? s.savings : s.balance;
-  const remaining = validateDebit(source, p.amount);
+    throw new Error(bankingErrors.invalidAccount);
+  if (
+    (p.kind === "save" && p.destination !== "savings") ||
+    (p.kind === "protect" && p.destination !== "current")
+  )
+    throw new Error(bankingErrors.invalidAccount);
+  if (p.kind === "transfer" && !beneficiaries.some((b) => b.id === p.destination))
+    throw new Error(bankingErrors.beneficiary);
+  if (
+    p.source &&
+    p.kind !== "internal" &&
+    p.source !== (p.kind === "protect" ? "savings" : "current")
+  )
+    throw new Error(bankingErrors.invalidAccount);
   if (p.kind === "transfer" && p.destination === `demo-${s.customer}`)
     throw new Error("اختاري حسابًا آخر للتحويل");
-  const bill =
-    p.kind === "bill" ? s.bills.find((b) => b.id === p.destination && !b.paid) : undefined;
-  if (p.kind === "bill" && (!bill || bill.amount !== p.amount))
-    throw new Error("الفاتورة غير متاحة للدفع");
+  const bill = p.kind === "bill" ? s.bills.find((b) => b.id === p.destination) : undefined;
+  if (p.kind === "bill" && bill?.paid) throw new Error(bankingErrors.paidBill);
+  if (p.kind === "bill" && (!bill || bill.amount !== p.amount)) throw new Error(bankingErrors.bill);
+  const source = fromSavings ? s.savings : s.balance;
+  const remaining = validateDebit(source, p.amount);
+  if (p.kind === "save") {
+    const opportunity = savingsOpportunity(s);
+    if (opportunity.suggested === null) throw new Error(bankingErrors.savingsMissing);
+    if (p.amount > opportunity.suggested) throw new Error(bankingErrors.savingsLimit);
+  }
   if (fromSavings) {
     s.savings = remaining;
     s.balance = Math.round((s.balance + p.amount) * 100) / 100;
