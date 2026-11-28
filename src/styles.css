@@ -975,6 +975,7 @@
 @media (max-width: 640px) {
   .page-body:has(> .chat-layout) { padding-inline: 12px; }
   .page-body:has(> .chat-layout) > .app-notice-access button { padding-inline: 6px; }
+  .chat-composer { margin-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
 }
 @media (max-width: 349px) {
   .page-body:has(> .chat-layout) > .app-notice-access button { font-size: 0; gap: 0; }
