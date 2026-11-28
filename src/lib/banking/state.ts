@@ -22,6 +22,7 @@ export const messageSchema = z.object({
   role: z.enum(["user", "assistant"]),
   parts: z.array(z.object({ type: z.literal("text"), text: z.string() })),
   tool: z.string().optional(),
+  signature: z.string().regex(/^[a-f0-9]{64}$/).optional(),
 });
 export type BankMessage = z.infer<typeof messageSchema>;
 const baseStateSchema = z.object({

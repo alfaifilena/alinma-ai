@@ -139,7 +139,8 @@ export function Assistant() {
       const response = await fetch("/api/public/banking-chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: value, messages: messages.slice(-100), sessionId }),
+        // Local notices stay visible, but only authenticated replies enter model history.
+        body: JSON.stringify({ text: value, messages: messages.filter((message) => message.role === "user" || message.signature).slice(-100), sessionId }),
         signal: controller.signal,
       });
       if (!currentRequest()) return;

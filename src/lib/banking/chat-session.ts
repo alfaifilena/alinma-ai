@@ -16,7 +16,13 @@ export const conversationSchema = z.object({ messages: z.array(messageSchema), i
 export const chatRequestSchema = z.object({
   text: z.string().trim().min(1).max(3000),
   sessionId: z.string().max(100),
-  messages: z.array(messageSchema.extend({ parts: z.array(z.object({ type: z.literal("text"), text: z.string().max(24000) })).max(20) })).max(100),
+  messages: z.array(messageSchema.extend({
+    id: z.string().min(1).max(100),
+    tool: z.string().max(100).optional(),
+    parts: z.array(z.object({ type: z.literal("text"), text: z.string().max(24000) }).strict()).min(1).max(20),
+  }).strict().refine((message) => message.role !== "assistant" || Boolean(message.signature), {
+    message: "Assistant history requires an authenticated reply",
+  })).max(100),
 });
 
 /** Conversation content must never enter the durable banking document. */

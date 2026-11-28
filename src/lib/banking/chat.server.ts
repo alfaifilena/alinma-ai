@@ -4,14 +4,26 @@ import { getDemoSession, toolRead } from "./service.server";
 import type { BankMessage } from "./state";
 import { chatRequestSchema } from "./chat-session";
 import { bankingErrors } from "./errors";
+import { chatHistoryAuthority } from "./chat-history.server";
 export async function bankingChat(request: Request) {
-  const { text, messages, sessionId } = chatRequestSchema.parse(await request.json());
+  const parsed = chatRequestSchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success)
+    return Response.json({ error: "تعذر التحقق من رسائل المحادثة. يرجى إعادة المحاولة." }, { status: 400 });
+  const { text, messages, sessionId } = parsed.data;
   const session = await getDemoSession(true);
   if (sessionId !== session.chatSessionId)
     return Response.json({ error: "انتهت جلسة المحادثة. يرجى بدء محادثة جديدة." }, { status: 409 });
   if (session.role !== "customer")
     return Response.json({ error: "المحادثة متاحة للعميلة فقط" }, { status: 403 });
   const state = session.state;
+  const secret = process.env["BANKING_CHAT_SIGNING_SECRET"];
+  if (!secret)
+    return Response.json({ error: "المساعد غير متاح حاليًا. يرجى المحاولة لاحقًا." }, { status: 503 });
+  const history = await chatHistoryAuthority(secret, {
+    session: session.id, customer: state.customer, conversation: session.chatSessionId,
+  });
+  if (!await history.verify(messages))
+    return Response.json({ error: "تعذر التحقق من رسائل المحادثة. يرجى بدء محادثة جديدة." }, { status: 400 });
   state.messages = [
     ...messages,
     { id: crypto.randomUUID(), role: "user", parts: [{ type: "text", text }] },
@@ -115,7 +127,7 @@ export async function bankingChat(request: Request) {
           ],
           ...(tool ? { tool } : {}),
         };
-        send({ type: "done", message });
+        send({ type: "done", message: await history.sign(message) });
       } catch (error) {
         const reason =
           error instanceof GatewayError

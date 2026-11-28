@@ -43,7 +43,7 @@ use the editor.
 - Keep each demo customer's ledger in the same revision-checked session document so debit and recipient credit persist atomically; use browser-safe virtual operation functions for rule tests.
 - Compare three repayment durations of the selected product using the reference amortization helper and documented reference limits; persist chosen months and its calculated requested installment through the existing profile selection action so employee reports reproduce the scenario.
 - Demo role selection authorizes only synthetic hackathon actions and is never production bank employee authentication.
-- Use Gateway Responses streaming with validated session-scoped client history, read-only tools and separate visual confirmations; never persist conversation text in the banking document.
+- Use Gateway Responses streaming with session/customer/conversation-bound server-signed assistant history, read-only tools and separate visual confirmations; reject unsigned or altered replies and never persist conversation text in the banking document.
 - Keep conversation and intake memory-only in a provider keyed by assistant visibility, server chat cookie and customer; leaving the assistant destroys its state, invalidates late responses and hides prior chat confirmations without modifying durable banking records.
 - Calculate validated financing drafts locally with the shared deterministic assessment before navigating; only scenario persistence and application submission require the customer role.
 - Bound the assistant to the visual viewport and scroll its conversation container; explicit sends resume following after manual upward scrolling.
