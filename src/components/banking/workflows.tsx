@@ -17,8 +17,9 @@ import { Heading } from "./shell";
 import { useBank } from "./provider";
 import { BankCard, Transactions } from "./dashboard";
 import { accountBeneficiaries } from "@/lib/banking/state";
-import { money, normalizeArabic, savingsOpportunity, shortfalls } from "@/lib/banking/engine";
+import { money, savingsOpportunity, shortfalls } from "@/lib/banking/engine";
 import { bankingErrors } from "@/lib/banking/errors";
+import { searchBeneficiaries } from "@/lib/banking/beneficiary-search";
 function InternalTransfer() {
   const { state, act, busy } = useBank();
   const [source, setSource] = useState<"current" | "savings">("savings");
@@ -102,11 +103,7 @@ export function Transfers() {
   const [query, setQuery] = useState("");
   const [amount, setAmount] = useState("500");
   const [selected, setSelected] = useState("");
-  const matches = accountBeneficiaries(state).filter(
-    (b) =>
-      b.id !== `demo-${state.customer}` &&
-      normalizeArabic(b.name + " " + b.nickname).includes(normalizeArabic(query)),
-  );
+  const matches = searchBeneficiaries(accountBeneficiaries(state).filter((b) => b.id !== `demo-${state.customer}`), query);
   return (
     <>
       <Heading title="التحويلات" subtitle="اختاري المستفيد وراجعي بيانات التحويل قبل التأكيد." />

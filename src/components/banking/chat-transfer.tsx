@@ -3,7 +3,8 @@ import { ArrowLeftRight, UserRound, Wallet, X, UserRoundPlus } from "lucide-reac
 import { Button } from "@/components/ui/button";
 import { accountBeneficiaries } from "@/lib/banking/state";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { money, normalizeArabic } from "@/lib/banking/engine";
+import { money } from "@/lib/banking/engine";
+import { searchBeneficiaries, transferBeneficiaryName } from "@/lib/banking/beneficiary-search";
 import { parseAmount } from "@/lib/banking/pre-assessment";
 import { bankingErrors } from "@/lib/banking/errors";
 import { useBank } from "./provider";
@@ -22,27 +23,27 @@ export function useChatTransfer(notice: (text: string, role?: "user" | "assistan
   const [adding, setAdding] = useState(false);
   const [beneficiary, setBeneficiary] = useState({ name: "", bank: "مصرف الإنماء", last: "" });
   const available = accountBeneficiaries(state).filter((b) => b.id !== `demo-${state.customer}`);
+  const matches = searchBeneficiaries(available, draft?.query ?? "");
+  const selected = available.find((b) => b.id === draft?.recipient);
+  function matchNotice(query: string, count: number) {
+    notice(!query ? "يرجى اختيار مستفيد للتحويل." : count === 0
+      ? "لم يتم العثور على مستفيد مطابق للاسم المدخل."
+      : count > 1 ? `يوجد أكثر من مستفيد باسم ${query}. يُرجى اختيار المستفيد المقصود:`
+      : "يرجى مراجعة هوية المستفيد ومبلغ التحويل واختيار الحساب المصدر.");
+  }
   function start(text?: string) {
-    const normalized = normalizeArabic(text ?? "");
-    const matches = available.filter((b) =>
-      b.name.split(" ").some((name) => normalized.includes(normalizeArabic(name))),
-    );
+    const query = transferBeneficiaryName(text ?? "");
+    const found = query ? searchBeneficiaries(available, query) : [];
     if (text) notice(text, "user");
     setDraft({
       amount: parseAmount(text ?? ""),
-      recipient: matches.length === 1 ? (matches[0]?.id ?? "") : "",
+      recipient: found.length === 1 ? (found[0]?.id ?? "") : "",
       account: false,
-      query: matches.length ? "" : normalized,
-      choosing: false,
+      query,
+      choosing: Boolean(query),
     });
     setAmountText("");
-    notice(
-      matches.length
-        ? "يرجى استكمال بيانات التحويل ومراجعتها."
-        : text
-          ? "لم يُحدد مستفيد مطابق. اختاري مستفيدًا محفوظًا أو أضيفي مستفيدًا."
-          : "يرجى اختيار مستفيد للتحويل.",
-    );
+    matchNotice(query, found.length);
   }
   function cancel() {
     setDraft(null);
@@ -53,6 +54,15 @@ export function useChatTransfer(notice: (text: string, role?: "user" | "assistan
   function answer(text: string) {
     if (!draft) return;
     notice(text, "user");
+    if (!draft.recipient) {
+      const query = transferBeneficiaryName(text) || (parseAmount(text) === null ? text : "");
+      if (query) {
+        const found = searchBeneficiaries(available, query);
+        setDraft({ ...draft, query, choosing: true, recipient: found.length === 1 ? (found[0]?.id ?? "") : "", amount: parseAmount(text) ?? draft.amount });
+        matchNotice(query, found.length);
+        return;
+      }
+    }
     const value = parseAmount(text);
     if (value === null || value <= 0) {
       notice(bankingErrors.invalidAmount);
@@ -95,33 +105,28 @@ export function useChatTransfer(notice: (text: string, role?: "user" | "assistan
                   />
                 </label>
                 <div className="chat-beneficiary-list space-y-2">
-                  {available
-                    .filter((b) =>
-                      normalizeArabic(b.name + b.nickname).includes(normalizeArabic(draft.query)),
-                    )
-                    .map((b) => (
+                  {matches.map((b) => (
                       <Button
                         key={b.id}
                         type="button"
                         variant="outline"
-                        className="h-auto min-h-12 w-full justify-start whitespace-normal text-start"
+                         className="grid h-auto min-h-12 w-full grid-cols-[16px_minmax(0,1fr)_auto] gap-2 whitespace-normal px-2 text-start"
                         onClick={() => {
                           setDraft({ ...draft, recipient: b.id });
                           notice(`تم اختيار ${b.name}، ${b.bank}، الحساب المنتهي بـ ${b.last}.`);
                         }}
                       >
                         <UserRound className="shrink-0" />
-                        <span>
+                         <span className="min-w-0">
                           {b.name}
                           <span className="block text-sm text-muted-foreground">
                             {b.bank} · ****{b.last}
                           </span>
+                         <span className="ms-auto shrink-0 text-sm">اختيار</span>
                         </span>
                       </Button>
                     ))}
-                  {!available.some((b) =>
-                    normalizeArabic(b.name + b.nickname).includes(normalizeArabic(draft.query)),
-                  ) && <p>لا يوجد مستفيد مطابق. اختاري مستفيدًا محفوظًا آخر.</p>}
+                  {!matches.length && <p>لم يتم العثور على مستفيد مطابق للاسم المدخل.</p>}
                 </div>
               </>
             )}
@@ -137,12 +142,14 @@ export function useChatTransfer(notice: (text: string, role?: "user" | "assistan
               <UserRoundPlus />
               إضافة مستفيد
             </Button>
+            {draft.query && !matches.length && <Button type="button" variant="outline" disabled={busy} onClick={() => setDraft({ ...draft, query: "", choosing: true })}>البحث باسم آخر</Button>}
           </>
         ) : (
-          <p>
-            {available.find((b) => b.id === draft.recipient)?.name} · ****
-            {available.find((b) => b.id === draft.recipient)?.last}
-          </p>
+          <div className="space-y-2">
+            <p>{selected?.name}</p>
+            <p className="text-sm text-muted-foreground">{selected?.bank} · ****{selected?.last}</p>
+            <Button type="button" variant="outline" disabled={busy} onClick={() => setDraft({ ...draft, recipient: "", choosing: true })}>تغيير المستفيد</Button>
+          </div>
         )}
         {!draft.account ? (
           <Button

@@ -1,5 +1,8 @@
 # Alinma Smart AI
 
+- [x] Filter chat beneficiaries by explicit Arabic recipient names with shared matching and duplicate-account choices
+- [x] Verify no-match actions, cancellation, mobile layout and confirmed OTP transfer without altering saved data
+
 - [x] Compact existing quick-action cards to 78px with a theme-aware soft teal halo
 - [x] Verify four mobile widths, both themes, text fit and separation from input/navigation
 

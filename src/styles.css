@@ -976,7 +976,7 @@
 .chat-shortcuts-panel { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 8px; }
 .chat-services-toggle { flex-shrink: 0; align-self: flex-start; }
 .bank-shell .chat-services-toggle { min-height: 44px; }
-.chat-beneficiary-list { max-height: 260px; overflow-y: auto; }
+.chat-beneficiary-list { min-width: 0; }
 .bank-shell .chat-context button { min-height: 44px; }
 .chat-welcome { margin-bottom: 12px; }
 .chat-composer { margin-top: 12px; margin-bottom: env(safe-area-inset-bottom, 0px); border-radius: 14px; padding: 2px; overflow: visible; }
