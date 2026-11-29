@@ -47,6 +47,7 @@ use the editor.
 - Keep conversation and intake memory-only in a provider keyed by assistant visibility, server chat cookie and customer; leaving the assistant destroys its state, invalidates late responses and hides prior chat confirmations without modifying durable banking records.
 - Calculate validated financing drafts locally with the shared deterministic assessment before navigating; only scenario persistence and application submission require the customer role.
 - Bound the assistant to the visual viewport and scroll its conversation container; explicit sends resume following after manual upward scrolling.
+- Keep quick services in flow, dismiss expanded panels outside, and animate only the launcher once; avoid overlays and looping attention.
 - Dispatch assistant quick actions through existing chat reads and deterministic financing intake; pause rather than erase intake when switching services, preserving confirmation-only money movement.
 - Render banking pages through the root provider and shared shell; route layouts must render Outlet so financing detail pages remain reachable.
 - Keep financing intake drafts customer-scoped in a shared browser provider, separate from the confirmed server profile; edit invalidates results and selection, and only validated intake opens the results route, preserving reference calculations and employee submission actions.

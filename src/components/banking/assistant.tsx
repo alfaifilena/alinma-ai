@@ -53,6 +53,23 @@ export function Assistant() {
   const { state, refresh, act, busy } = useBank();
   const { messages, setMessages, sessionId, setIntake, isCurrent } = useChatSession();
   const [quickActionsOpen, setQuickActionsOpen] = useState<boolean | null>(null);
+  const servicesRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!quickActionsOpen) return;
+    const dismissOutside = (event: PointerEvent) => {
+      if (event.target instanceof Node && !servicesRef.current?.contains(event.target))
+        setQuickActionsOpen(false);
+    };
+    const dismissEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setQuickActionsOpen(false);
+    };
+    document.addEventListener("pointerdown", dismissOutside);
+    document.addEventListener("keydown", dismissEscape);
+    return () => {
+      document.removeEventListener("pointerdown", dismissOutside);
+      document.removeEventListener("keydown", dismissEscape);
+    };
+  }, [quickActionsOpen]);
   const [scrollRevision, setScrollRevision] = useState(0);
   const layout = useRef<HTMLDivElement>(null);
   const [text, setText] = useState("");
@@ -103,9 +120,12 @@ export function Assistant() {
       );
     };
     resize();
+    let mounted = true;
+    void document.fonts.ready.then(() => { if (mounted) resize(); });
     viewport?.addEventListener("resize", resize);
     window.addEventListener("resize", resize);
     return () => {
+      mounted = false;
       layout.current?.closest(".bank-shell")?.removeAttribute("data-chat-keyboard");
       viewport?.removeEventListener("resize", resize);
       window.removeEventListener("resize", resize);
@@ -296,7 +316,7 @@ export function Assistant() {
       <div className="chat-layout" ref={layout} data-services-open={showQuickActions}>
         <Conversation className="min-h-0" initial="instant" resize="instant">
           <ScrollAfterSend revision={scrollRevision} />
-          <ConversationContent className="gap-6 px-1">
+          <ConversationContent className="min-h-full justify-end gap-6 px-1">
             {messages.map((m) => (
               <Message from={m.role} key={m.id}>
                 <MessageContent>
@@ -349,7 +369,7 @@ export function Assistant() {
             title="الانتقال إلى أحدث رسالة"
           />
         </Conversation>
-        <div className="chat-services">
+        <div className="chat-services" ref={servicesRef}>
           {emptyConversation && (
             <p className="chat-welcome">مرحبًا {state.name.split(" ")[0]}، كيف يمكنني مساعدتك؟</p>
           )}

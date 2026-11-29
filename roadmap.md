@@ -1,5 +1,9 @@
 # Alinma Smart AI
 
+- [x] Compact the six chat actions, dismiss temporary panels and bottom-align short conversations
+- [x] Add one-time, interaction-stopped launcher attention with reduced-motion support
+- [x] Verify mobile widths, themes, keyboard layout and existing workflow regressions
+
 - [x] Improve chatbot quick-action reach, contextual guidance, cancellation, launcher contrast and compact input edges
 - [x] Require server-checked demo OTP before transfers, with expiry/retry and unchanged atomic ledger safeguards
 - [x] Verify guided services, OTP, cancellation and four mobile widths in both themes

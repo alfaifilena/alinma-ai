@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 export const chatQuickActions = [
   { id: "transfer", label: "تحويل", icon: ArrowLeftRight, prompt: "أرغب في تحويل مبلغ إلى مستفيد محفوظ. ما المعلومات المطلوبة؟" },
   { id: "bill", label: "دفع فاتورة", icon: ReceiptText, prompt: "أرغب في دفع فاتورة. اعرض الفواتير المستحقة للمراجعة." },
-  { id: "balance", label: "الاستعلام عن الرصيد", icon: Wallet, prompt: "ما رصيد حسابي الحالي ورصيد الادخار؟" },
+  { id: "balance", label: "الرصيد", icon: Wallet, prompt: "ما رصيد حسابي الحالي ورصيد الادخار؟" },
   { id: "financing", label: "طلب تمويل", icon: Landmark, prompt: "أرغب في طلب تمويل" },
   { id: "savings", label: "الادخار", icon: Coins, prompt: "ما المبلغ المتاح للادخار مع الحفاظ على تغطية المستحقات ومبلغ الأمان؟" },
   { id: "requests", label: "متابعة طلب", icon: ClipboardList, prompt: "اعرض طلبات التمويل الخاصة بي وحالة كل طلب." },

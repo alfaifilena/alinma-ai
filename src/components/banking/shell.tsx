@@ -53,13 +53,20 @@ export function Brand() {
     </div>
   );
 }
-export function BankingShell({ children }: { children: ReactNode }) {
+export function BankingShell({ children, launcherAttention, stopLauncherAttention }: {
+  children: ReactNode;
+  launcherAttention: boolean;
+  stopLauncherAttention: () => void;
+}) {
   const { state, act, busy } = useBank();
   const path = useLocation({ select: (l) => l.pathname });
   const navigate = useNavigate();
   const [search, setSearch] = useState(false);
   const [term, setTerm] = useState("");
   const [disclosure, setDisclosure] = useState(false);
+  useEffect(() => {
+    if (path === "/assistant") stopLauncherAttention();
+  }, [path, stopLauncherAttention]);
   return (
     <div className="bank-shell" dir="rtl">
       <aside className="bank-sidebar">
@@ -234,6 +241,12 @@ export function BankingShell({ children }: { children: ReactNode }) {
           size="icon"
           className="assistant-float"
           aria-label="المساعد الذكي"
+          title="المساعد الذكي"
+          data-attention={launcherAttention}
+          onAnimationEnd={stopLauncherAttention}
+          onPointerDown={stopLauncherAttention}
+          onPointerEnter={stopLauncherAttention}
+          onFocus={stopLauncherAttention}
         >
           <Link to="/assistant">
             <AssistantAvatar className="h-12 w-12" />
