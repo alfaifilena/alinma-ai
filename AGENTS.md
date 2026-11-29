@@ -62,3 +62,5 @@ use the editor.
 - Validate debit amounts and pending destinations again against the latest session before revision-checked persistence; on a conflict read the winner without replaying money movement, so concurrent requests cannot overspend.
 - Derive savings reserves from recorded expenses, debts, bills and buffer with an explicit conservative limitation; missing inputs must not produce an invented spending forecast.
 - Share a lazily initialized service-client module import across concurrent demo requests; cache no customer data, roles or authorization results.
+- Gate every money transfer in the cookie-authorized action handler with an operation-scoped, expiring, attempt-limited demo OTP; show synthetic codes explicitly on screen, never treat them as production authentication, and keep execution in the existing revision-checked ledger.
+- Keep contextual chat drafts memory-only; validate demo beneficiary additions server-side in the customer-scoped document, share them across reads and ledger checks, and require the shared confirmation for money movement.

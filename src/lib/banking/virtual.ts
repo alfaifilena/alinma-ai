@@ -1,4 +1,4 @@
-import { accountSchema, initialState, beneficiaries, type BankState } from "./state";
+import { accountSchema, initialState, accountBeneficiaries, type BankState } from "./state";
 import { validateDebit, savingsOpportunity } from "./engine";
 import { bankingErrors } from "./errors";
 import { confirmationExpired } from "./confirmation";
@@ -81,7 +81,7 @@ export function executeVirtual(s: BankState, id: string, date: string, chatSessi
     (p.kind === "protect" && p.destination !== "current")
   )
     throw new Error(bankingErrors.invalidAccount);
-  if (p.kind === "transfer" && !beneficiaries.some((b) => b.id === p.destination))
+  if (p.kind === "transfer" && !accountBeneficiaries(s).some((b) => b.id === p.destination))
     throw new Error(bankingErrors.beneficiary);
   if (
     p.source &&

@@ -29,6 +29,7 @@ import { money } from "@/lib/banking/engine";
 import { BackArrow } from "./back-navigation";
 import { ThemeToggle } from "./theme-toggle";
 import { useChatSession } from "./chat-session";
+import { requiresTransferOtp, OTP_MAX_ATTEMPTS } from "@/lib/banking/transfer-otp";
 export const navigation = [
   { to: "/", name: "الرئيسية", icon: Home },
   { to: "/transfers", name: "التحويلات", icon: ArrowLeftRight },
@@ -297,11 +298,17 @@ function Confirmation() {
   const [receipt, setReceipt] = useState("");
   const [dismissed, setDismissed] = useState("");
   const [now, setNow] = useState(Date.now());
+  const [otp, setOtp] = useState("");
+  const [verificationError, setVerificationError] = useState("");
+  useEffect(() => { setOtp(""); setVerificationError(""); }, [p?.id, p?.otp?.code]);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, []);
   const expired = p ? confirmationExpired(p, now) : false;
+  const needsOtp = requiresTransferOtp(p);
+  const otpExpired = p?.otp ? now >= Date.parse(p.otp.expiresAt) : false;
+  const otpLocked = (p?.otp?.attempts ?? 0) >= OTP_MAX_ATTEMPTS;
   const fromSavings = p?.kind === "protect" || (p?.kind === "internal" && p.source === "savings");
   return (
     <>
@@ -318,7 +325,7 @@ function Confirmation() {
       >
         <DialogContent dir="rtl">
           <DialogTitle>
-            تأكيد{" "}
+            {p?.otp ? "التحقق من" : "تأكيد"}{" "}
             {p?.kind === "card"
               ? "تغيير حالة البطاقة"
               : p?.kind === "internal"
@@ -331,7 +338,7 @@ function Confirmation() {
                       ? "الادخار"
                       : "تغطية المستحقات"}
           </DialogTitle>
-          <DialogDescription>يرجى مراجعة التفاصيل قبل التأكيد.</DialogDescription>
+          <DialogDescription>{p?.otp ? "أدخلي رمز التحقق لإتمام التحويل. لم يُخصم المبلغ بعد." : "يرجى مراجعة التفاصيل قبل التأكيد."}</DialogDescription>
           {expired && (
             <p role="alert" className="text-sm text-destructive">
               انتهت صلاحية التأكيد. جدّدي التأكيد لمراجعة العملية نفسها دون بدء المحادثة من جديد.
@@ -350,20 +357,42 @@ function Confirmation() {
               <span className="text-muted-foreground">الحساب المحوّل منه</span>
               <span>{fromSavings ? "حساب الادخار" : "الجاري •••• 4000"}</span>
             </div>
-            <div className="flex justify-between text-sm">
+            {!p?.otp && <div className="flex justify-between text-sm">
               <span className="text-muted-foreground">الرصيد المتاح</span>
               <span>{money(fromSavings ? state.savings : state.balance)} ر.س</span>
-            </div>
-            <div className="flex justify-between text-sm">
+            </div>}
+            {!p?.otp && <div className="flex justify-between text-sm">
               <span className="text-muted-foreground">الرسوم</span>
               <span>0.00 ر.س</span>
-            </div>
+            </div>}
           </div>
+          {p?.otp && (
+            <div className="space-y-3">
+              <div role="status" className="rounded-md border border-border bg-accent p-3">
+                <p className="flex items-center gap-2 font-semibold"><ShieldCheck className="h-5 w-5" />إشعار التحقق — رمز تجريبي</p>
+                <p dir="ltr" className="my-2 text-center text-2xl font-bold tracking-normal" aria-label="رمز التحقق التجريبي">{p.otp.code}</p>
+                <p className="text-sm text-muted-foreground">{otpExpired ? "انتهت صلاحية الرمز." : `الرمز صالح لمدة ${Math.min(120, Math.max(0, Math.ceil((Date.parse(p.otp.expiresAt) - now) / 1000)))} ثانية.`}</p>
+              </div>
+              <label className="block space-y-2">
+                <span>رمز التحقق</span>
+                <input className="field text-center" dir="ltr" inputMode="numeric" autoComplete="one-time-code" aria-label="أدخلي رمز التحقق" maxLength={6} disabled={busy} value={otp} onChange={(event) => { setVerificationError(""); setOtp(event.target.value.replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 1632)).replace(/\D/g, "")); }} />
+              </label>
+              {verificationError && <p role="alert" className="text-destructive">{verificationError}</p>}
+              {(otpExpired || otpLocked) && <p role="alert" className="text-destructive">{otpLocked ? "تم تجاوز عدد المحاولات. يرجى طلب رمز جديد." : "انتهت صلاحية رمز التحقق. يرجى طلب رمز جديد."}</p>}
+              {(otpExpired || otpLocked) && !expired && <Button type="button" variant="outline" disabled={busy} onClick={async () => { const result = await act({ kind: "requestOtp", id: p.id }); if (result) { setOtp(""); setVerificationError(""); } }}>طلب رمز جديد</Button>}
+            </div>
+          )}
           <Button
-            disabled={busy || expired}
+            type="button"
+            disabled={busy || expired || (needsOtp && !!p?.otp && (otp.length !== 6 || otpExpired || otpLocked))}
             onClick={async () => {
               if (!p) return;
-              const result = await act({ kind: "confirm", id: p.id }, (message) => {
+              if (needsOtp && !p.otp) {
+                await act({ kind: "requestOtp", id: p.id }, setVerificationError);
+                return;
+              }
+              const result = await act({ kind: "confirm", id: p.id, ...(needsOtp ? { otp } : {}) }, (message) => {
+                setVerificationError(message);
                 if (p.initiated_from === "chat" && isCurrent())
                   setMessages((previous) => [
                     ...previous,
@@ -378,7 +407,7 @@ function Confirmation() {
                 setReceipt(p.id);
             }}
           >
-            {busy ? "جارٍ التنفيذ…" : "تأكيد العملية"}
+            {busy ? "جارٍ التحقق…" : p?.otp ? "تحقق وإتمام التحويل" : needsOtp ? "تأكيد وإرسال رمز التحقق" : "تأكيد العملية"}
           </Button>
           {expired && (
             <Button
@@ -393,8 +422,12 @@ function Confirmation() {
           <Button
             disabled={busy}
             variant="outline"
-            onClick={() => {
-              if (p) act({ kind: "cancel", id: p.id });
+            type="button"
+            onClick={async () => {
+              if (!p) return;
+              const result = await act({ kind: "cancel", id: p.id });
+              if (result && !result.pending && p.initiated_from === "chat" && isCurrent())
+                setMessages((previous) => [...previous, { id: crypto.randomUUID(), role: "assistant", parts: [{ type: "text", text: "تم إلغاء العملية." }] }]);
             }}
           >
             إلغاء

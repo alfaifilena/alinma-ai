@@ -58,7 +58,19 @@ vi.mock("@/integrations/supabase/client.server", () => ({
     },
   },
 }));
-import { getDemoSession, perform, toolRead } from "@/lib/banking/service.server";
+import { getDemoSession, perform as serverPerform, toolRead, actionSchema } from "@/lib/banking/service.server";
+import { requiresTransferOtp, otpErrors, OTP_TTL_MS, OTP_MAX_ATTEMPTS } from "@/lib/banking/transfer-otp";
+import type { z } from "zod";
+// Existing ledger scenarios now exercise the same OTP-verified journey as the UI.
+async function perform(input: z.infer<typeof actionSchema>) {
+  const pending = (store.row.state as typeof initialState).pending;
+  const result = await serverPerform(input.kind === "confirm" && pending?.otp ? { ...input, otp: pending.otp.code } : input);
+  if ((input.kind === "prepare" || input.kind === "renew") && result.pending && requiresTransferOtp(result.pending)) {
+    const issued = await serverPerform({ kind: "requestOtp", id: result.pending.id });
+    return { ...issued, messages: result.messages };
+  }
+  return result;
+}
 import "@/integrations/supabase/client.server";
 beforeEach(() => {
   vi.stubGlobal("crypto", webcrypto);
@@ -76,6 +88,85 @@ beforeEach(() => {
 });
 describe("realistic server-side banking safeguards", () => {
   const ledger = () => store.row.state as typeof initialState;
+  it("saves a demo beneficiary only for the active customer and reuses it in search and verified transfers", async () => {
+    const added = await serverPerform({ kind: "addBeneficiary", beneficiary: { name: "ريم عبدالله", bank: "مصرف الإنماء", last: "1234" } });
+    const b = added.savedBeneficiaries[0];
+    if (!b) throw new Error("Missing saved beneficiary");
+    expect(added.balance).toBe(24580.75);
+    expect(added.transactions).toEqual(initialState.transactions);
+    expect(await toolRead("searchBeneficiaries", { query: "ريم" }, added)).toEqual([b]);
+    const intent = await perform({ kind: "prepare", operation: "transfer", amount: 100, destination: b.id });
+    expect((await perform({ kind: "confirm", id: intent.pending?.id })).balance).toBe(24480.75);
+    const other = await serverPerform({ kind: "customer", id: "B" });
+    expect(other.savedBeneficiaries).toEqual([]);
+    const restored = await serverPerform({ kind: "customer", id: "A" });
+    expect(restored.savedBeneficiaries[0]).toEqual(b);
+  });
+  it("rejects incomplete beneficiary details, duplicate records and employee-mode additions", async () => {
+    const before = structuredClone(store.row);
+    await expect(serverPerform({ kind: "addBeneficiary", beneficiary: { name: "ر", bank: "مصرف الإنماء", last: "12" } })).rejects.toThrow();
+    expect(store.row).toEqual(before);
+    const beneficiary = { name: "ريم عبدالله", bank: "مصرف الإنماء", last: "1234" };
+    await serverPerform({ kind: "addBeneficiary", beneficiary });
+    await expect(serverPerform({ kind: "addBeneficiary", beneficiary })).rejects.toThrow("محفوظ بالفعل");
+    expect(ledger().savedBeneficiaries).toHaveLength(1);
+    store.row.role = "employee";
+    await expect(serverPerform({ kind: "addBeneficiary", beneficiary: { ...beneficiary, name: "هدى عبدالله" } })).rejects.toThrow("حساب العميلة");
+    expect(ledger().savedBeneficiaries).toHaveLength(1);
+  });
+  it("cannot execute a transfer before server OTP issuance and successful verification", async () => {
+    const result = await serverPerform({ kind: "prepare", operation: "transfer", destination: "demo-B", amount: 500 });
+    const before = structuredClone(store.row);
+    await expect(serverPerform({ kind: "confirm", id: result.pending?.id })).rejects.toThrow(otpErrors.required);
+    expect(store.row).toEqual(before);
+    const issued = await serverPerform({ kind: "requestOtp", id: result.pending?.id });
+    expect(issued.balance).toBe(24580.75);
+    expect(issued.transactions).toEqual(initialState.transactions);
+    expect(issued.pending?.otp?.code).toMatch(/^\d{6}$/);
+    expect(Date.parse(issued.pending?.otp?.expiresAt ?? "") - Date.now()).toBeGreaterThan(OTP_TTL_MS - 1000);
+    const done = await serverPerform({ kind: "confirm", id: issued.pending?.id, otp: issued.pending?.otp?.code });
+    expect(done.balance).toBe(24080.75);
+    expect(done.accounts["B"]?.balance).toBe(18900);
+    const duplicate = await serverPerform({ kind: "confirm", id: issued.pending?.id });
+    expect(duplicate.balance).toBe(24080.75);
+    expect(duplicate.transactions.filter((t) => t.id === issued.pending?.id)).toHaveLength(1);
+  });
+  it("wrong OTP preserves money and allows a correct retry", async () => {
+    const intent = await perform({ kind: "prepare", operation: "transfer", destination: "demo-B", amount: 500 });
+    await expect(serverPerform({ kind: "confirm", id: intent.pending?.id, otp: "000000" })).rejects.toThrow(otpErrors.incorrect);
+    expect(ledger().balance).toBe(24580.75);
+    expect(ledger().transactions).toEqual(initialState.transactions);
+    expect(ledger().pending?.otp?.attempts).toBe(1);
+    expect((await perform({ kind: "confirm", id: intent.pending?.id })).balance).toBe(24080.75);
+  });
+  it("expired OTP rejects execution and resend replaces its deadline without moving money", async () => {
+    const intent = await perform({ kind: "prepare", operation: "transfer", destination: "demo-B", amount: 500 });
+    const otp = ledger().pending?.otp;
+    if (!otp) throw new Error("Missing OTP");
+    otp.expiresAt = new Date(Date.now() - 1).toISOString();
+    await expect(serverPerform({ kind: "confirm", id: intent.pending?.id, otp: otp.code })).rejects.toThrow(otpErrors.expired);
+    const resent = await serverPerform({ kind: "requestOtp", id: intent.pending?.id });
+    expect(Date.parse(resent.pending?.otp?.expiresAt ?? "")).toBeGreaterThan(Date.now());
+    expect(resent.pending?.otp?.attempts).toBe(0);
+    expect(resent.balance).toBe(24580.75);
+  });
+  it("five incorrect attempts lock even the correct code until a new challenge is issued", async () => {
+    const intent = await perform({ kind: "prepare", operation: "transfer", destination: "demo-B", amount: 500 });
+    for (let i = 0; i < OTP_MAX_ATTEMPTS; i++) await expect(serverPerform({ kind: "confirm", id: intent.pending?.id, otp: "000000" })).rejects.toThrow(otpErrors.incorrect);
+    await expect(serverPerform({ kind: "confirm", id: intent.pending?.id, otp: ledger().pending?.otp?.code })).rejects.toThrow(otpErrors.attempts);
+    expect(ledger().balance).toBe(24580.75);
+    expect((await serverPerform({ kind: "requestOtp", id: intent.pending?.id })).pending?.otp?.attempts).toBe(0);
+  });
+  it("OTP is scoped to its pending operation and cancellation never spends money", async () => {
+    const first = await perform({ kind: "prepare", operation: "transfer", destination: "demo-B", amount: 500 });
+    const second = await serverPerform({ kind: "prepare", operation: "transfer", destination: "demo-C", amount: 100 });
+    await expect(serverPerform({ kind: "confirm", id: first.pending?.id, otp: first.pending?.otp?.code })).rejects.toThrow(bankingErrors.expired);
+    await expect(serverPerform({ kind: "confirm", id: second.pending?.id, otp: first.pending?.otp?.code })).rejects.toThrow(otpErrors.required);
+    const result = await serverPerform({ kind: "cancel", id: second.pending?.id });
+    expect(result.pending).toBeNull();
+    expect(result.balance).toBe(24580.75);
+    expect(result.transactions).toEqual(initialState.transactions);
+  });
   it("uses the recorded safety buffer for payment recommendations", async () => {
     ledger().balance = 1000;
     ledger().buffer = 800;

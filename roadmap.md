@@ -1,5 +1,9 @@
 # Alinma Smart AI
 
+- [x] Improve chatbot quick-action reach, contextual guidance, cancellation, launcher contrast and compact input edges
+- [x] Require server-checked demo OTP before transfers, with expiry/retry and unchanged atomic ledger safeguards
+- [x] Verify guided services, OTP, cancellation and four mobile widths in both themes
+
 - [x] Strengthen centralized banking validation and professional failed-operation handling without resetting accounts
 - [x] Verify insufficient funds, atomic concurrent/duplicate execution, bills, savings, cards and financing review
 - [x] Report findings, changed banking functions, passing tests and remaining demo limitations

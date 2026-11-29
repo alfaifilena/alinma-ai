@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from "react";
-import { useSearch } from "@tanstack/react-router";
-import { Mic, LayoutGrid, ChevronUp } from "lucide-react";
+import { Link, useSearch } from "@tanstack/react-router";
+import { Mic, LayoutGrid, ChevronUp, X, Wallet } from "lucide-react";
+import { useChatTransfer } from "./chat-transfer";
 import { ChatQuickActions, type ChatQuickAction } from "./chat-quick-actions";
 import { useStickToBottomContext } from "use-stick-to-bottom";
 import { useChatSession } from "./chat-session";
@@ -22,11 +23,10 @@ import {
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import { useBank } from "./provider";
 import { Heading } from "./shell";
-import { beneficiaries, messageSchema, type BankMessage } from "@/lib/banking/state";
+import { messageSchema, type BankMessage } from "@/lib/banking/state";
 import { normalizeArabic } from "@/lib/banking/engine";
 import { z } from "zod";
-import { bankingErrorMessage, bankingErrors } from "@/lib/banking/errors";
-import { parseAmount } from "@/lib/banking/pre-assessment";
+import { bankingErrorMessage } from "@/lib/banking/errors";
 const eventSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("delta"), text: z.string() }),
   z.object({ type: z.literal("tool"), name: z.string() }),
@@ -58,11 +58,17 @@ export function Assistant() {
   const [text, setText] = useState("");
   const [status, setStatus] = useState<"ready" | "submitted" | "streaming" | "error">("ready");
   const [listening, setListening] = useState(false);
+  const [service, setService] = useState<"bill" | "savings" | null>(null);
   const ref = useRef<HTMLTextAreaElement>(null);
   const abort = useRef<AbortController | null>(null);
   const recognition = useRef<Recognition | null>(null);
   const search = useSearch({ from: "/assistant" });
   const intake = useFinancingIntake(search.product);
+  const transfer = useChatTransfer((value, role = "assistant") => {
+    if (!isCurrent()) return;
+    setMessages((previous) => [...previous, { id: crypto.randomUUID(), role, parts: [{ type: "text", text: value }] }]);
+    setScrollRevision((previous) => previous + 1);
+  });
   const started = useRef(false);
   useEffect(() => {
     if (search.flow === "financing" && !started.current && intake.stage === "idle") {
@@ -109,6 +115,21 @@ export function Assistant() {
     if (!value.trim() || status === "submitted" || status === "streaming") return;
     setQuickActionsOpen(false);
     setScrollRevision((previous) => previous + 1);
+    if (!fromQuickAction && normalizeArabic(value).trim() === "الغاء") {
+      setText("");
+      if (transfer.active) transfer.cancel();
+      else if (intake.active) intake.cancel();
+      else if (service) { setService(null); setMessages((previous) => [...previous, { id: crypto.randomUUID(), role: "assistant", parts: [{ type: "text", text: "تم إلغاء العملية." }] }]); }
+      return;
+    }
+    if (transfer.active && !fromQuickAction) { setText(""); transfer.answer(value); return; }
+    if (!fromQuickAction && /حول|تحويل/.test(normalizeArabic(value))) {
+      setText("");
+      setService(null);
+      setIntake((previous) => ({ ...previous, paused: true }));
+      transfer.start(value);
+      return;
+    }
     if (intake.active && !fromQuickAction) {
       setText("");
       intake.answer(value);
@@ -129,6 +150,7 @@ export function Assistant() {
     };
     const id = crypto.randomUUID();
     setMessages((prev) => [...prev, user]);
+    setService(/فاتور|فواتير|كهرباء/.test(value) ? "bill" : /ادخار|ادخر|توفير/.test(normalizeArabic(value)) ? "savings" : null);
     setText("");
     setStatus("submitted");
     ref.current?.focus({ preventScroll: true });
@@ -198,7 +220,7 @@ export function Assistant() {
     } catch (e) {
       if (!isCurrent()) return;
       if (e instanceof Error && e.name !== "AbortError") toast.error(bankingErrorMessage(e));
-      setStatus("error");
+      setStatus(e instanceof Error && e.name === "AbortError" ? "ready" : "error");
     } finally {
       if (isCurrent()) ref.current?.focus({ preventScroll: true });
     }
@@ -206,6 +228,14 @@ export function Assistant() {
   function selectQuickAction(action: ChatQuickAction) {
     if (status === "submitted" || status === "streaming") return;
     setQuickActionsOpen(false);
+    if (transfer.active) transfer.cancel();
+    setService(action.id === "bill" ? "bill" : action.id === "savings" ? "savings" : null);
+    if (action.id === "transfer") {
+      setText("");
+      setIntake((previous) => ({ ...previous, paused: true }));
+      transfer.start();
+      return;
+    }
     if (action.id === "financing") {
       setScrollRevision((previous) => previous + 1);
       setText("");
@@ -250,9 +280,6 @@ export function Assistant() {
     r.start();
   }
   const lastUser = [...messages].reverse().find((m) => m.role === "user")?.parts[0]?.text ?? "";
-  const normalized = normalizeArabic(lastUser);
-  const isTransfer = /حول|تحويل/.test(normalized);
-  const amount = parseAmount(lastUser) ?? 0;
   const operationFailure = (message: string) => {
     if (!isCurrent()) return;
     setMessages((previous) => [
@@ -260,13 +287,6 @@ export function Assistant() {
       { id: crypto.randomUUID(), role: "assistant", parts: [{ type: "text", text: message }] },
     ]);
   };
-  const matches = isTransfer
-    ? beneficiaries.filter(
-        (b) =>
-          b.id !== `demo-${state.customer}` &&
-          b.name.split(" ").some((n) => normalized.includes(normalizeArabic(n))),
-      )
-    : [];
   const emptyConversation = messages.length === 0 && intake.lines.length === 0;
   const showQuickActions = quickActionsOpen ?? emptyConversation;
   const responding = status === "submitted" || status === "streaming";
@@ -274,6 +294,61 @@ export function Assistant() {
     <>
       <Heading title="المساعد الذكي" />
       <div className="chat-layout" ref={layout} data-services-open={showQuickActions}>
+        <Conversation className="min-h-0" initial="instant" resize="instant">
+          <ScrollAfterSend revision={scrollRevision} />
+          <ConversationContent className="gap-6 px-1">
+            {messages.map((m) => (
+              <Message from={m.role} key={m.id}>
+                <MessageContent>
+                  {m.parts.map((p, i) => (
+                    <MessageResponse key={i}>{p.text}</MessageResponse>
+                  ))}
+                </MessageContent>
+              </Message>
+            ))}
+            {status === "submitted" && <Shimmer>جارٍ فهم طلبك…</Shimmer>}
+            {service === "bill" && status === "ready" &&
+              /فاتور|فواتير|كهرباء/.test(lastUser) &&
+              state.bills
+                .filter((b) => !b.paid && (/كهرباء/.test(lastUser) ? b.id === "electric" : true))
+                .map((b) => (
+                  <Button
+                    key={b.id}
+                    variant="outline"
+                    onClick={async () => {
+                      const result = await act(
+                        {
+                          kind: "prepare",
+                          operation: "bill",
+                          destination: b.id,
+                          initiated_from: "chat",
+                        },
+                        operationFailure,
+                      );
+                      if (result) setService(null);
+                    }}
+                  >
+                    سداد الآن — {b.name}
+                  </Button>
+                ))}
+            {intake.lines.map((m) => (
+              <Message from={m.role} key={m.id}>
+                <MessageContent>
+                  <MessageResponse>{m.text}</MessageResponse>
+                </MessageContent>
+              </Message>
+            ))}
+            {intake.card}
+            {intake.active && <Button type="button" variant="ghost" className="self-start" onClick={intake.cancel}><X />إلغاء</Button>}
+            {transfer.card}
+            {service === "savings" && status === "ready" && <Button asChild variant="outline" className="self-start"><Link to="/savings"><Wallet />مراجعة الادخار</Link></Button>}
+            {service && <Button type="button" variant="ghost" className="self-start" onClick={() => { abort.current?.abort(); setStatus("ready"); setService(null); operationFailure("تم إلغاء العملية."); }}><X />إلغاء</Button>}
+          </ConversationContent>
+          <ConversationScrollButton
+            aria-label="الانتقال إلى أحدث رسالة"
+            title="الانتقال إلى أحدث رسالة"
+          />
+        </Conversation>
         <div className="chat-services">
           {emptyConversation && (
             <p className="chat-welcome">مرحبًا {state.name.split(" ")[0]}، كيف يمكنني مساعدتك؟</p>
@@ -310,105 +385,6 @@ export function Assistant() {
             </Button>
           )}
         </div>
-        <Conversation className="min-h-0" initial="instant" resize="instant">
-          <ScrollAfterSend revision={scrollRevision} />
-          <ConversationContent className="gap-6 px-1">
-            {messages.map((m) => (
-              <Message from={m.role} key={m.id}>
-                <MessageContent>
-                  {m.parts.map((p, i) => (
-                    <MessageResponse key={i}>{p.text}</MessageResponse>
-                  ))}
-                </MessageContent>
-              </Message>
-            ))}
-            {status === "submitted" && <Shimmer>جارٍ فهم طلبك…</Shimmer>}
-            {isTransfer && matches.length > 0 && status === "ready" && (
-              <div className="space-y-2">
-                {matches.length > 1 && (
-                  <p>يوجد أكثر من مستفيد مطابق للاسم. يُرجى اختيار المستفيد المطلوب.</p>
-                )}
-                {amount <= 0 && (
-                  <p role="alert" className="text-destructive">
-                    {bankingErrors.invalidAmount}
-                  </p>
-                )}
-                {amount > state.balance && (
-                  <p role="alert" className="text-destructive">
-                    {bankingErrors.insufficientBalance}
-                  </p>
-                )}
-                {matches.map((b) => (
-                  <div
-                    key={b.id}
-                    className="flex items-center justify-between gap-3 rounded-md border border-border p-3"
-                  >
-                    <div>
-                      <p className="text-sm">{b.name}</p>
-                      <p className="text-[11px] text-muted-foreground">
-                        {b.bank} · ****{b.last} · {b.nickname}
-                      </p>
-                    </div>
-                    <Button
-                      size="sm"
-                      disabled={amount <= 0 || busy}
-                      onClick={() => {
-                        setScrollRevision((previous) => previous + 1);
-                        void act(
-                          {
-                            kind: "prepare",
-                            operation: "transfer",
-                            amount,
-                            destination: b.id,
-                            initiated_from: "chat",
-                          },
-                          operationFailure,
-                        );
-                      }}
-                    >
-                      اختيار ومراجعة
-                    </Button>
-                  </div>
-                ))}
-              </div>
-            )}
-            {status === "ready" &&
-              /فاتور|كهرباء/.test(lastUser) &&
-              state.bills
-                .filter((b) => !b.paid && (/كهرباء/.test(lastUser) ? b.id === "electric" : true))
-                .map((b) => (
-                  <Button
-                    key={b.id}
-                    variant="outline"
-                    onClick={() =>
-                      act(
-                        {
-                          kind: "prepare",
-                          operation: "bill",
-                          destination: b.id,
-                          initiated_from: "chat",
-                        },
-                        operationFailure,
-                      )
-                    }
-                  >
-                    مراجعة دفع {b.name}
-                  </Button>
-                ))}
-            {intake.lines.map((m) => (
-              <Message from={m.role} key={m.id}>
-                <MessageContent>
-                  <MessageResponse>{m.text}</MessageResponse>
-                </MessageContent>
-              </Message>
-            ))}
-            {intake.card}
-          </ConversationContent>
-          <ConversationScrollButton
-            aria-label="الانتقال إلى أحدث رسالة"
-            title="الانتقال إلى أحدث رسالة"
-          />
-        </Conversation>
         <PromptInput className="chat-composer" onSubmit={({ text: value }) => send(value)}>
           <PromptInputTextarea
             ref={ref}

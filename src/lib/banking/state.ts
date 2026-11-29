@@ -26,6 +26,7 @@ export const messageSchema = z.object({
 });
 export type BankMessage = z.infer<typeof messageSchema>;
 const baseStateSchema = z.object({
+  savedBeneficiaries: z.array(beneficiarySchema).default([]),
   name: z.string(),
   customer: z.string(),
   balance: z.number(),
@@ -86,6 +87,7 @@ const baseStateSchema = z.object({
       createdAt: z.string().optional(),
       expiresAt: z.string().optional(),
       cardFrozen: z.boolean().optional(),
+      otp: z.object({ code: z.string().regex(/^\d{6}$/), expiresAt: z.string(), attempts: z.number().int().min(0) }).optional(),
     })
     .nullable(),
   executed: z.array(z.string()),
@@ -96,7 +98,11 @@ export const stateSchema = baseStateSchema.extend({
   accounts: z.record(accountSchema).default({}),
 });
 export type BankState = z.infer<typeof stateSchema>;
+export function accountBeneficiaries(state: Pick<BankState, "savedBeneficiaries">) {
+  return [...beneficiaries, ...state.savedBeneficiaries];
+}
 export const initialState: BankState = {
+  savedBeneficiaries: [],
   name: "لينا الفيفي",
   customer: "A",
   balance: 24580.75,

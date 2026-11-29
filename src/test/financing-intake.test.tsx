@@ -12,6 +12,16 @@ vi.mock("@/components/banking/financing-flow", () => ({ useFinancingFlow: () => 
 afterEach(cleanup);
 const wrapper = ({ children }: { children: ReactNode }) => <ChatSessionProvider sessionId="test" customer="A" delivery={[]}>{children}</ChatSessionProvider>;
 describe("category-first financing intake", () => {
+  it("explicit cancellation closes guided financing without deleting its answers or the independent draft", () => {
+    const { result } = renderHook(() => ({ flow: useFinancingIntake(), session: useChatSession() }), { wrapper });
+    act(() => result.current.session.setIntake((previous) => ({ ...previous, stage: "salary", categoryId: "personal" })));
+    act(() => result.current.flow.answer("18000 قبل التأمينات"));
+    act(() => result.current.flow.cancel());
+    expect(result.current.flow.active).toBe(false);
+    expect(result.current.session.intake.answers.salary).toBe(18000);
+    expect(result.current.session.intake.stage).toBe("closed");
+    expect(draft.productId).toBe("personal-1");
+  });
   it("does not infer a category or subproduct from the detailed draft or initial product", () => {
     const { result } = renderHook(() => ({ flow: useFinancingIntake("estate-3"), session: useChatSession() }), { wrapper });
     act(() => result.current.flow.start("طلب تمويل", "estate-3"));

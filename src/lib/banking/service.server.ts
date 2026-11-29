@@ -3,12 +3,13 @@ import { z } from "zod";
 import { initialState, stateSchema, type BankState } from "./state";
 import { profileSchema, savingsOpportunity, shortfalls, validateDebit } from "./engine";
 import { bankingErrors } from "./errors";
-import { beneficiaries } from "./state";
+import { accountBeneficiaries } from "./state";
 import { products } from "./catalog";
 import { executeVirtual, switchAccount, appendOperationChat } from "./virtual";
-import { CONFIRMATION_TTL_MS, demoCookieOptions } from "./confirmation";
+import { CONFIRMATION_TTL_MS, demoCookieOptions, confirmationExpired } from "./confirmation";
 import { assessProduct } from "./scenarios";
 import { withoutConversation } from "./chat-session";
+import { checkTransferOtp, requiresTransferOtp, OTP_TTL_MS, OTP_MAX_ATTEMPTS } from "./transfer-otp";
 class BankingConflictError extends Error {}
 // Cache only the module import, never customer state or authorization decisions.
 // All concurrent requests use the same service-client module initialization.
@@ -121,8 +122,16 @@ export const actionSchema = z.object({
     "selection",
     "renew",
     "endChatSession",
+    "requestOtp",
+    "addBeneficiary",
   ]),
   id: z.string().max(100).optional(),
+  otp: z.string().regex(/^\d{6}$/, "يرجى إدخال رمز التحقق المكوّن من ستة أرقام.").optional(),
+  beneficiary: z.object({
+    name: z.string().trim().min(2).max(100),
+    bank: z.string().trim().min(2).max(80),
+    last: z.string().regex(/^\d{4}$/),
+  }).strict().optional(),
   destination: z.string().max(100).optional(),
   amount: z
     .number()
@@ -173,6 +182,13 @@ export async function perform(input: z.infer<typeof actionSchema>) {
   } else {
     if (session.role !== "customer") throw new Error("انتقلي إلى حساب العميلة لإجراء العمليات");
     let operationChatSessionId = session.chatSessionId;
+    if (input.kind === "addBeneficiary") {
+      const b = actionSchema.shape.beneficiary.parse(input.beneficiary);
+      if (!b) throw new Error("يرجى استكمال اسم المستفيد والمصرف وآخر أربعة أرقام من الحساب التجريبي.");
+      if (accountBeneficiaries(s).some((existing) => existing.name === b.name && existing.bank === b.bank && existing.last === b.last))
+        throw new Error("المستفيد محفوظ بالفعل. يرجى اختياره من القائمة.");
+      s.savedBeneficiaries.push({ ...b, id: `saved-${crypto.randomUUID()}`, nickname: "" });
+    }
     if (input.kind === "renew") {
       const pending = s.pending;
       if (!pending || pending.id !== input.id)
@@ -200,7 +216,7 @@ export async function perform(input: z.infer<typeof actionSchema>) {
       let label = "";
       let destination = input.destination ?? "";
       if (kind === "transfer") {
-        const b = beneficiaries.find((b) => b.id === destination);
+        const b = accountBeneficiaries(s).find((b) => b.id === destination);
         if (!b) throw new Error(bankingErrors.beneficiary);
         if (destination === `demo-${s.customer}`) throw new Error("اختاري حسابًا آخر للتحويل");
         label = `${b.name} — ${b.bank} — ****${b.last}`;
@@ -257,7 +273,29 @@ export async function perform(input: z.infer<typeof actionSchema>) {
       appendOperationChat(s, s.pending, "confirmation", session.chatSessionId);
     }
     if (input.kind === "cancel" && s.pending?.id === input.id) s.pending = null;
+    if (input.kind === "requestOtp") {
+      const p = s.pending;
+      if (!p || p.id !== input.id || !requiresTransferOtp(p)) throw new Error(bankingErrors.expired);
+      // Validate the latest recipient, amount, balance and operation deadline before issuing a code.
+      executeVirtual(structuredClone(s), p.id, date, session.chatSessionId);
+      if (!p.otp || Date.parse(p.otp.expiresAt) <= Date.parse(date) || p.otp.attempts >= OTP_MAX_ATTEMPTS) {
+        const random = crypto.getRandomValues(new Uint32Array(1))[0] ?? 0;
+        p.otp = { code: String(100000 + random % 900000), expiresAt: new Date(Date.parse(date) + OTP_TTL_MS).toISOString(), attempts: 0 };
+      }
+    }
     if (input.kind === "confirm") {
+      const pending = s.pending;
+      if (!s.executed.includes(input.id ?? "") && pending && pending.id === input.id && requiresTransferOtp(pending)) {
+        if (confirmationExpired(pending, Date.parse(date))) throw new Error(bankingErrors.expired);
+        const error = checkTransferOtp(pending, input.otp, Date.parse(date));
+        if (error) {
+          if (pending.otp && input.otp) {
+            pending.otp.attempts += 1;
+            await saveDemo(session, s);
+          }
+          throw new Error(error);
+        }
+      }
       if (executeVirtual(s, input.id ?? "", date, session.chatSessionId))
         notify(`اكتملت العملية بنجاح. المرجع ${input.id?.slice(0, 8)}`);
     }
@@ -341,7 +379,7 @@ export async function toolRead(name: string, args: Record<string, unknown>, s: B
   if (name === "searchBeneficiaries") {
     const { normalizeArabic } = await import("./engine");
     const query = normalizeArabic(z.string().parse(args["query"]));
-    return beneficiaries.filter(
+    return accountBeneficiaries(s).filter(
       (b) =>
         b.id !== `demo-${s.customer}` && normalizeArabic(b.name + " " + b.nickname).includes(query),
     );

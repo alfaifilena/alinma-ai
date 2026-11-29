@@ -81,6 +81,9 @@ export function useFinancingIntake(_initialProduct?: string) {
   }
   const indicators = categoryIndicators(answers, salaryBasis);
   const active = !intake.paused && stage !== "idle" && stage !== "closed";
+  function cancel() {
+    setIntake((previous) => ({ ...previous, stage: "closed", paused: false, lines: [...previous.lines, { id: id(), role: "assistant", text: "تم إلغاء العملية." }] }));
+  }
   const card = intake.paused ? null : stage === "category" ? (
     <div role="group" aria-label="نوع التمويل" className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-3">
       {categories.map((item) => {
@@ -102,7 +105,7 @@ export function useFinancingIntake(_initialProduct?: string) {
       <p className="text-sm text-muted-foreground">هذا التقييم مبدئي وليس قرارًا تمويليًا نهائيًا. لم يُحدد منتج أو عرض تسعير؛ لا يمكن حساب قسط المنتج أو المبلغ المؤهل الآن.</p>
       <p className="text-sm text-muted-foreground">يلزم للتقييم المفصل: {salaryBasis === "net" ? "إجمالي الراتب قبل التأمينات، " : ""}تفاصيل الدخل والمصاريف والالتزامات الأخرى، ومدة السداد وتسعير المنتج المختار.</p>
       <div className="flex flex-wrap gap-2">
-        <Button type="button" onClick={() => { setFilter(""); setStage("products"); }}>متابعة طلب التمويل</Button>
+        <Button type="button" onClick={() => { setFilter(""); setStage("products"); }}>إكمال الطلب</Button>
         <Button type="button" variant="outline" onClick={() => chooseCategory(category.id)}>تعديل المعلومات</Button>
         <Button type="button" variant="ghost" onClick={() => setStage("closed")}>ليس الآن</Button>
       </div>
@@ -123,5 +126,5 @@ export function useFinancingIntake(_initialProduct?: string) {
       <Button type="button" variant="ghost" onClick={() => start()}>تغيير نوع التمويل</Button>
     </section>
   ) : null;
-  return { active, stage, lines, start, answer, card };
+  return { active, stage, lines, start, answer, cancel, card };
 }
