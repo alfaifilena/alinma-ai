@@ -1,5 +1,9 @@
 # Alinma Smart AI
 
+- [x] Adjust existing shortcuts to 88px cards, 24px turquoise icons and 14px labels
+- [x] Bound shortcuts with internal scrolling and measure available space above navigation
+- [x] Verify four mobile widths, short screens, themes and unchanged service dispatch
+
 - [x] Compact the six chat actions, dismiss temporary panels and bottom-align short conversations
 - [x] Add one-time, interaction-stopped launcher attention with reduced-motion support
 - [x] Verify mobile widths, themes, keyboard layout and existing workflow regressions

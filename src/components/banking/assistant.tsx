@@ -112,11 +112,15 @@ export function Assistant() {
       const height = viewport?.height ?? window.innerHeight;
       const keyboard = height < window.innerHeight - 100;
       layout.current.closest(".bank-shell")?.setAttribute("data-chat-keyboard", String(keyboard));
-      const reserve = window.innerWidth <= 640 && !keyboard ? 92 : 12;
+      const navigation = layout.current.closest(".bank-shell")?.querySelector(".bottom-nav");
+      const navigationBox = navigation?.getBoundingClientRect();
+      const bottom = navigationBox && navigationBox.height > 0
+        ? Math.min(height, navigationBox.top)
+        : height - 12;
       const top = layout.current.getBoundingClientRect().top;
       layout.current.style.setProperty(
         "--chat-height",
-        `${Math.max(180, height - top - reserve)}px`,
+        `${Math.max(0, bottom - top)}px`,
       );
     };
     resize();
@@ -370,9 +374,6 @@ export function Assistant() {
           />
         </Conversation>
         <div className="chat-services" ref={servicesRef}>
-          {emptyConversation && (
-            <p className="chat-welcome">مرحبًا {state.name.split(" ")[0]}، كيف يمكنني مساعدتك؟</p>
-          )}
           {showQuickActions ? (
             <>
               {!emptyConversation && (
@@ -389,7 +390,12 @@ export function Assistant() {
                   <ChevronUp />
                 </Button>
               )}
-              <ChatQuickActions onAction={selectQuickAction} disabled={responding || busy} />
+              <div className="chat-shortcuts-panel" tabIndex={0} aria-label="اختصارات الخدمات المصرفية">
+                {emptyConversation && (
+                  <p className="chat-welcome">مرحبًا {state.name.split(" ")[0]}، كيف يمكنني مساعدتك؟</p>
+                )}
+                <ChatQuickActions onAction={selectQuickAction} disabled={responding || busy} />
+              </div>
             </>
           ) : (
             <Button
