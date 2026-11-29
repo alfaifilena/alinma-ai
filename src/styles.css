@@ -107,6 +107,8 @@
   --shadow-assistant: 0 4px 16px oklch(0.29 0.052 217 / 22%);
   --assistant-glow: oklch(0.76 0.1 180 / 32%);
   --chat-shortcut-icon: oklch(0.52 0.09 185);
+  --chat-shortcut-border: oklch(0.65 0.07 185 / 38%);
+  --shadow-chat-shortcut: 0 0 12px 1px oklch(0.65 0.09 185 / 15%);
   --font-sans: "IBM Plex Sans Arabic", sans-serif;
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
@@ -153,6 +155,8 @@
   --shadow-assistant: 0 4px 16px oklch(0.15 0.024 218 / 40%);
   --assistant-glow: oklch(0.8 0.085 180 / 35%);
   --chat-shortcut-icon: oklch(0.8 0.085 180);
+  --chat-shortcut-border: oklch(0.8 0.085 180 / 32%);
+  --shadow-chat-shortcut: 0 0 14px 1px oklch(0.8 0.085 180 / 22%);
   --chart-1: oklch(0.488 0.243 264.376);
   --chart-2: oklch(0.696 0.17 162.48);
   --chart-3: oklch(0.769 0.188 70.08);
@@ -911,10 +915,11 @@
 .chat-services { flex-shrink: 0; padding-bottom: 12px; }
 .chat-welcome { margin-bottom: 12px; text-align: center; }
 .chat-quick-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; max-width: 540px; margin-inline: auto; }
-.bank-shell .chat-quick-action { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 6px; min-width: 0; height: 88px; padding: 8px 6px; border-radius: 8px; border-color: var(--input); background: var(--card); color: var(--foreground); font-size: 14px; line-height: 1.5; }
+.bank-shell .chat-quick-action { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 5px; min-width: 0; height: 78px; padding: 8px; border-radius: 17px; border-color: var(--chat-shortcut-border); background: var(--card); color: var(--chat-shortcut-icon); font-size: 14px; font-weight: 600; line-height: 1.5; }
+.bank-shell .chat-quick-action--halo { box-shadow: var(--shadow-chat-shortcut); }
 .bank-shell .chat-quick-action span { font-size: 14px; line-height: 1.5; white-space: normal; overflow-wrap: normal; max-width: 100%; }
-.bank-shell .chat-quick-action svg { width: 24px; height: 24px; flex-shrink: 0; color: var(--chat-shortcut-icon); }
-.bank-shell .chat-quick-action:hover { background: var(--accent); color: var(--accent-foreground); }
+.bank-shell .chat-quick-action svg { width: 23px; height: 23px; flex-shrink: 0; color: var(--chat-shortcut-icon); }
+.bank-shell .chat-quick-action:hover { background: var(--accent); color: var(--chat-shortcut-icon); }
 .chat-services-toggle { gap: 6px; margin-bottom: 4px; }
 @media (max-width: 349px) {
   .chat-quick-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
@@ -968,7 +973,7 @@
 .page-body:has(> .chat-layout) > .chat-layout { grid-column: 1 / -1; grid-row: 2; width: 100%; margin-top: 8px; }
 .chat-layout > [role="log"] { flex: 1 1 0; overflow-y: auto; }
 .chat-services { display: flex; flex-direction: column; padding-top: 8px; padding-bottom: 0; flex: 0 1 auto; min-height: 0; max-height: 55%; }
-.chat-shortcuts-panel { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 2px; }
+.chat-shortcuts-panel { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 8px; }
 .chat-services-toggle { flex-shrink: 0; align-self: flex-start; }
 .bank-shell .chat-services-toggle { min-height: 44px; }
 .chat-beneficiary-list { max-height: 260px; overflow-y: auto; }

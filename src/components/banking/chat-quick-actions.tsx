@@ -15,7 +15,7 @@ export function ChatQuickActions({ onAction, disabled }: { onAction: (action: Ch
   return (
     <div className="chat-quick-grid" role="group" aria-label="الخدمات السريعة">
       {chatQuickActions.map((action) => (
-        <Button key={action.id} type="button" variant="outline" className="chat-quick-action" disabled={disabled} onClick={() => onAction(action)}>
+        <Button key={action.id} type="button" variant="outline" className="chat-quick-action chat-quick-action--halo" disabled={disabled} onClick={() => onAction(action)}>
           <action.icon aria-hidden="true" />
           <span>{action.label}</span>
         </Button>

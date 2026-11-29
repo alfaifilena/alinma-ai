@@ -1,5 +1,8 @@
 # Alinma Smart AI
 
+- [x] Compact existing quick-action cards to 78px with a theme-aware soft teal halo
+- [x] Verify four mobile widths, both themes, text fit and separation from input/navigation
+
 - [x] Adjust existing shortcuts to 88px cards, 24px turquoise icons and 14px labels
 - [x] Bound shortcuts with internal scrolling and measure available space above navigation
 - [x] Verify four mobile widths, short screens, themes and unchanged service dispatch
