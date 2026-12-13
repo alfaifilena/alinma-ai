@@ -1,26 +1,58 @@
 # Alinma AI
 
-Implement exactly the screenshot and nothing else
+Alinma AI is a modern web application focused on delivering a clean, intuitive, and intelligent digital experience.
 
-This project was built with [Lovable](https://lovable.dev).
+The project is currently under active development and is built with **Lovable**.
 
-**Live app**: https://alinma-ai.lovable.app
+## Live Demo
 
-## Build with Lovable
+🔗 **Live App:**  
+https://alinma-ai.lovable.app
 
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/b530b0eb-6212-48e0-b973-ec8cd352ba3e).
+## About the Project
 
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
+Alinma AI is designed as a modern digital experience with a strong focus on usability, simplicity, and a polished interface.
+
+This repository contains the source code for the application and serves as the main development repository for the project.
+
+## Project Status
+
+🚧 **In Development**
+
+The application is actively being improved and expanded.
 
 ## Development
 
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+To run the project locally, make sure you have **Node.js** and **npm** installed.
 
-```sh
-git clone <this-repository-url>
+```bash
+git clone <repository-url>
 cd <repository-name>
-npm i
+npm install
 npm run dev
 ```
+
+Then open the local development URL shown in your terminal.
+
+## Built With
+
+- Lovable
+- Node.js
+- npm
+
+Additional technologies and dependencies used by the project are available in the repository's `package.json` file.
+
+## Repository
+
+All project changes and source code are maintained in this GitHub repository.
+
+Changes made through Lovable may also be synchronized with the repository as part of the development workflow.
+
+## License
+
+This project is intended for private development and portfolio purposes unless otherwise stated.
+
+---
+
+**Alinma AI**  
+Building a smarter digital experience.
